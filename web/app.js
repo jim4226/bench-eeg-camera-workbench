@@ -34,9 +34,9 @@ function effortColour(v) {
 
 function labelFor(v) {
   if (v === null || v === undefined) return 'calibrating';
-  if (v < LOW) return 'diffuse';
-  if (v >= HIGH) return 'focused';
-  return 'engaged';
+  if (v < LOW) return 'low';
+  if (v >= HIGH) return 'high';
+  return 'mid-range';
 }
 
 function renderEffort(e) {
@@ -71,15 +71,13 @@ function renderEffort(e) {
     </div>`;
   }).join('');
 
-  // The guardrail is the safety story: below threshold, irreversible physical
-  // operations are refused. Shown here as the banner the projector would draw.
+  // The threshold changes how software handles a vote or request.
   const unsafe = !calibrating && v < LOW;
   nodes.guardrail.classList.toggle('hidden', !unsafe);
   if (unsafe) {
     nodes.guardrailText.textContent =
-      `Effort ${Math.round(v)} / 100 at ${e.blinkRate?.toFixed(0)} blinks-per-minute. ` +
-      `Tool power and destructive project operations are locked until you re-engage, ` +
-      `or double-blink to override.`;
+      `Score ${Math.round(v)} / 100. Unflagged changes need clarification. ` +
+      `This demo does not control physical equipment.`;
   }
 
   const q = e.contactQuality;
@@ -104,7 +102,7 @@ function renderAttention(a, variants) {
       <p>${v.summary}</p>
       <div class="dwell"><div class="dwell-fill" style="width:${dwell * 100}%"></div></div>
       <div class="variant-foot">
-        <span class="attention-time">${v.attention_seconds.toFixed(0)}s attention</span>
+        <span class="attention-time">${v.attention_seconds.toFixed(0)}s estimated dwell</span>
         <span class="badge ${v.status}">${v.status}</span>
       </div>
     </div>`;
@@ -113,7 +111,7 @@ function renderAttention(a, variants) {
   const selected = (variants || []).find((v) => v.id === a.selected);
   nodes.tableCaption.textContent = selected
     ? `Holding on ${selected.label} — double-blink to flag it, jaw-clench to promote.`
-    : 'Look at a design. It highlights. No calibration.';
+    : 'The highlighted design follows the estimated zone.';
 }
 
 function renderEntry(contribution, agent) {
@@ -127,7 +125,7 @@ function renderEntry(contribution, agent) {
     <div class="entry ${contribution.label}" data-cid="${contribution.id}">
       <div class="entry-head">
         <span>${contribution.author} · ${contribution.kind}</span>
-        <span class="entry-effort">effort ${effort}${contribution.flagged ? ' · flagged' : ''}</span>
+        <span class="entry-effort">score ${effort}${contribution.flagged ? ' · flagged' : ''}</span>
       </div>
       <div class="entry-body">${escapeHtml(contribution.body)}</div>
       ${agent ? `<div class="entry-agent"><span class="regime ${agent.regime}">${agent.regime}</span>
@@ -242,7 +240,7 @@ function connect() {
     if (msg.type === 'flag') {
       const where = latest.variants.find((v) => v.id === msg.flag.zone);
       const how = msg.flag.source === 'jaw_clench' ? 'Jaw clench' : 'Double-blink';
-      toast(`${how} — flagged${where ? ` while looking at ${where.label}` : ''}.`);
+      toast(`${how} — flagged${where ? ` in the ${where.label} zone` : ''}.`);
       if (msg.flag.source === 'jaw_clench' && msg.flag.zone) promote(msg.flag.zone);
     }
 
@@ -272,8 +270,8 @@ function connect() {
       else if (msg.binding) outcome = 'staged for review';
       else outcome = null;
       toast(outcome
-        ? `${verb} ${msg.variant.label} — effort ${eff}, ${outcome}.`
-        : `${verb} ${msg.variant.label} — but effort ${eff}. Held for review, not merged.`);
+        ? `${verb} ${msg.variant.label} — score ${eff}, ${outcome}.`
+        : `${verb} ${msg.variant.label} — but score ${eff}. Held for review, not merged.`);
       latest.variants = msg.project.variants;
       (msg.project.contributions || []).slice(-1).forEach((c) => renderEntry(c, null));
     }
@@ -313,7 +311,7 @@ nodes.agentForm.addEventListener('submit', async (e) => {
     nodes.agentInput.value = '';
   } finally {
     nodes.agentSend.disabled = false;
-    nodes.agentSend.textContent = 'Send at current effort';
+    nodes.agentSend.textContent = 'Send at current score';
   }
 });
 

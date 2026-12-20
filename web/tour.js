@@ -33,18 +33,11 @@
   const STEPS = [
     // --- the front door
     { page: '/', at: '.hero h1', title: 'Bench, in one line',
-      body: 'A camera watches the desk. A headband watches the person. Everything either of them '
-          + 'notices ends up in a project history an agent can read. This tour walks the six '
-          + 'surfaces that make that true — about two minutes.' },
-    { page: '/', at: '.launch', title: 'Everything here is simulated',
-      body: 'No page on this host is talking to hardware, and every one of them says so. When '
-          + 'nothing answers on the WebSocket, the pages fall back to a browser-side bench that '
-          + 'speaks the identical event stream — so what you are about to see is the real UI on '
-          + 'fake sensors, not a mockup.' },
-    { page: '/', at: '.grid3', title: 'Why three sensors and not one',
-      body: 'A thumbs-up is a verdict with no subject. Attention supplies the subject. Effort '
-          + 'decides whether the verdict binds at all — approve while focused and the design is '
-          + 'promoted; approve while diffuse and it is recorded but held.' },
+      body: 'Bench records votes on physical prototypes. This tour shows the desk, its controls and the resulting design history.' },
+    { page: '/', at: '.launch', title: 'Simulation and hardware',
+      body: 'The hosted control, desk and record pages each simulate their own events. The optional hand view can use your camera. The hardware run is a separate recording.' },
+    { page: '/', at: '.grid3', title: 'Three inputs for a vote',
+      body: 'A gesture supplies the vote. A zone estimate selects the design. A high score lets an approval promote it, while a low score sends the vote to review.' },
 
     // --- the table
     { page: '/surface', at: '#hud', title: 'Boxic Surface — the table',
@@ -65,17 +58,13 @@
           + 'than in somebody\'s inbox.' },
     { page: '/surface', at: '#boxieBtn', title: 'Ask the project',
       body: 'Boxie answers from what is on the table and what has happened to it: why a version '
-          + 'changed, what is blocking a supplier, which option was actually considered.' },
+          + 'changed, what is blocking a supplier, which option appears in the log.' },
 
     // --- the operator's screen
-    { page: '/control', at: '.panel-left', title: 'The operator, measured',
-      body: 'Effort is 60% blink rate, 25% posterior alpha, 15% stillness — and the panel names '
-          + 'each contribution rather than showing one mystical number. Below 35 the guardrail '
-          + 'engages and destructive operations lock.' },
-    { page: '/control', at: '#table', title: 'Look at a design, it highlights',
-      body: 'No calibration step, because every quantity is a contrast between two electrodes '
-          + 'rather than a level: fast eye movement catches the switch, alpha lateralisation holds '
-          + 'the position after the ocular signal has decayed.' },
+    { page: '/control', at: '.panel-left', title: 'A signal heuristic',
+      body: 'The Python score combines blink rate, alpha power and stillness. The browser demo simulates the score directly. Mental workload has not been validated here.' },
+    { page: '/control', at: '#table', title: 'An estimated target',
+      body: 'The highlighted design follows a left/right estimate. The Python pipeline combines a voltage difference across the forehead with relative alpha power. The browser simulates a position.' },
     { page: '/control', at: '.stage', title: 'Drive it yourself',
       body: 'Arrow keys beat sliders under stage lights: ← → move the gaze, ↑ ↓ move the effort, '
           + 'b double-blinks to flag, c clenches to confirm. Push effort down and watch the agent '
@@ -85,31 +74,23 @@
           + 'the same one the overhead webcam gets. Nothing downstream can tell which camera it '
           + 'has. On this host the code opens the pairing page; a real bench points it at its own '
           + 'LAN address.' },
-    { page: '/control', at: '#agent-form', title: 'The gate',
-      body: 'The same sentence gets a different answer depending on who you were when you wrote '
-          + 'it. Focused: it acts and merges. Diffuse: it refuses to touch the project and asks '
-          + 'you one pointed question instead.' },
+    { page: '/control', at: '#agent-form', title: 'Try one change twice',
+      body: 'Submit the same request at a score below 35 and then at 65 or above. Compare how the agent responds in the demo log.' },
 
     // --- the second screen
     { page: '/desk', at: '#desk-feed', title: 'The desk view',
-      body: 'What the audience watches: the camera frame with the overlay drawn on top. Boxes '
-          + 'track the objects, the attended one glows, and the ring fills as a look is held.' },
+      body: 'Boxes track objects. The highlighted design follows the zone estimate, and the ring tracks time in that zone.' },
     { page: '/desk', at: '#s-desk', title: 'Hands, on whichever camera',
-      body: 'MediaPipe landmarks run on the desk feed too. The index fingertip answers which '
-          + 'design you are touching — a far more direct referent than inferring it from gaze — '
-          + 'and handling time is recorded separately from looking time.' },
+      body: 'Optional hand landmarks help estimate handling time separately from time assigned to a zone.' },
 
     // --- the payoff
-    { page: '/project', at: '#versions', title: 'The record',
-      body: 'Every design carries the seconds it was actually looked at, so the history shows '
-          + 'which option was genuinely considered rather than only which one won.' },
-    { page: '/project', at: '#commits', title: 'Every entry is stamped',
-      body: 'This is the column a software repo does not have: the measured state of the person '
-          + 'who wrote each entry. A BOM swap made at 3am while tab-completing is not the same '
-          + 'evidence as one that was flagged and defended.' },
+    { page: '/project', at: '#versions', title: 'Compare the designs',
+      body: 'Each design accumulates time in the selected zone. That estimate alone cannot show which option someone preferred.' },
+    { page: '/project', at: '#commits', title: 'Check the source',
+      body: 'Entries carry a score when available. The labels describe score ranges. The hosted example uses simulated values.' },
     { page: '/project', at: '#ask-input', title: 'Talk to the record',
       body: 'Reads are never gated on effort — someone who has lost the thread asking "walk me '
-          + 'through this" is the system working. Ask it which design was actually considered.' },
+          + 'through this" is the system working. Ask it which design had the longest estimated dwell.' },
 
     // --- the part in your hand
     { page: '/hold', at: '#rail', title: 'Hold it',
@@ -122,10 +103,7 @@
 
     // --- out
     { page: '/hold', at: null, title: 'That is the loop',
-      body: 'The desk says what. The headband says how much it mattered. The gesture says the '
-          + 'verdict. The record keeps all three, and the agent reads them. Everything you just '
-          + 'saw runs on a laptop with a headband and two cameras — the recording of that is '
-          + 'linked from the front page.', end: true },
+      body: 'Bench records a gesture, estimated target and score. The front page links to a separate recording of the hardware setup.', end: true },
   ];
 
   /* ------------------------------------------------------------------ chrome */

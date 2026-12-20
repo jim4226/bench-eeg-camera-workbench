@@ -7,10 +7,7 @@
 <title>Bench — the project record</title>
 <link rel="stylesheet" href="/static/style.css">
 <style>
-/* The record. This is the "GitHub for the physical world" surface: what the
-   bench session actually produced. The point it has to make visually is that
-   every entry is stamped with the state of the person who made it -- that is
-   the column a software repo does not have. */
+/* Show the score alongside each recorded decision. */
 body { overflow-y: auto; display: block; }
 
 .repo { max-width: 1180px; margin: 0 auto; padding: 30px 26px 70px; }
@@ -105,7 +102,7 @@ body { overflow-y: auto; display: block; }
 <div class="repo">
 
   <div class="nav">
-    <a href="/">Control</a><a href="/desk">Desk</a><a href="/project" class="here">Record</a>
+    <a href="/control">Control</a><a href="/desk">Desk</a><a href="/project" class="here">Record</a>
   </div>
 
   <div class="repo-head">
@@ -115,7 +112,7 @@ body { overflow-y: auto; display: block; }
     </div>
     <div class="repo-stats">
       <div class="rs"><span class="rs-num" id="s-decisions">0</span><span class="rs-cap">decisions</span></div>
-      <div class="rs"><span class="rs-num" id="s-effort">—</span><span class="rs-cap">avg effort</span></div>
+      <div class="rs"><span class="rs-num" id="s-effort">—</span><span class="rs-cap">avg score</span></div>
       <div class="rs"><span class="rs-num" id="s-challenged">0</span><span class="rs-cap">challenged</span></div>
     </div>
   </div>
@@ -123,7 +120,7 @@ body { overflow-y: auto; display: block; }
   <div class="cols">
     <div>
       <div class="card">
-        <h2>Decision log — every entry stamped with the state of whoever made it</h2>
+        <h2>Decision log · heuristic scores and flags</h2>
         <div id="commits"></div>
       </div>
     </div>

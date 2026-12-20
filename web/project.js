@@ -1,9 +1,7 @@
 /* The project record. Reads the same /ws stream as the other two views, so it
    updates live while a session is running rather than needing a refresh.
 
-   The design job here is one column: effort. A software commit log has author
-   and time; this one has how considered the person was. Everything else is
-   arranged to make that column readable at a glance. */
+   Scores and flags are part of this example decision log. */
 
 const el = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
@@ -43,7 +41,7 @@ function render(project) {
     </div>`;
   }).join('') : '<p style="color:var(--dim);font-size:12.5px">Nothing recorded yet. Decisions made at the bench land here.</p>';
 
-  // --- designs, with measured attention as the bar
+  // --- designs, with estimated dwell as the bar
   const variants = project.variants || [];
   const maxAttention = Math.max(1, ...variants.map((v) => v.attention_seconds));
   el('versions').innerHTML = variants.map((v) => {
@@ -57,7 +55,7 @@ function render(project) {
         </div>
         <div class="ver-sum">${esc(v.summary)}</div>
         <div class="attn-bar"><div class="attn-fill" style="width:${(v.attention_seconds / maxAttention) * 100}%"></div></div>
-        <span class="attn-cap">${v.attention_seconds.toFixed(0)}s measured attention</span>
+        <span class="attn-cap">${v.attention_seconds.toFixed(0)}s estimated dwell</span>
       </div>
     </div>`;
   }).join('');

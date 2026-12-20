@@ -281,7 +281,7 @@
     const variant = sim.zone ? project.variants.find((v) => v.id === sim.zone) : null;
     if (!variant) {
       emit({ type: 'vote_unresolved', vote: kind,
-             reason: 'no design was being attended to when the vote landed' });
+             reason: 'no design zone was selected' });
       return;
     }
     const effort = Math.round(sim.effort);
@@ -293,9 +293,9 @@
     if (decisive && kind === 'reject') reverted = revert(variant.id);
 
     let body = `${kind === 'approve' ? 'Approved' : 'Rejected'} ${variant.label} by gesture `
-      + 'while attending to it (94% gesture confidence).';
+      + 'in the selected zone (simulated vote).';
     if (reverted) body += ' Sent back to design — back to the drawing board.';
-    if (!binding) body += ' Operator was diffuse — held for review rather than merged.';
+    if (!binding) body += ' Low score — held for review.';
 
     contribute({ body, kind: 'decision', effort, status: binding ? 'merged' : 'challenged',
                  variantId: variant.id });
@@ -309,7 +309,7 @@
   }
 
   // Mirrors backend/agent.py's offline responder, including the gate: the same
-  // sentence gets a different answer depending on the measured state.
+  // sentence gets a different answer depending on the score.
   function agentReply(message, effort, flagged) {
     const regime = (flagged || (effort !== null && effort >= HIGH)) ? 'CONSIDERED'
       : (effort !== null && effort < LOW) ? 'DIFFUSE' : 'REVIEW';
@@ -317,37 +317,31 @@
     const subject = words.slice(0, 8).join(' ').toLowerCase() + (words.length > 8 ? '…' : '');
 
     const text = regime === 'DIFFUSE'
-      ? `Holding off on ${subject} — the request is underspecified as written, and there `
-        + 'are three merged decisions it would contradict.\n\nOne question before I touch '
-        + 'anything: what is the constraint driving this — thermal, cost, or lead time?\n\n'
-        + "If you meant it as stated, double-blink to flag it and I'll apply it as-is."
+      ? `Holding “${subject}” for clarification. Which constraint is driving the request — `
+        + 'thermal performance, cost or lead time?'
       : regime === 'REVIEW'
-        ? `Applied to ${subject} and staged for review.\n\nLeast certain assumption: that `
-          + 'this supersedes the earlier decision on the same artifact rather than sitting '
-          + "alongside it. Flag it if that's wrong."
-        : `Done — ${subject} updated and merged.\n\nConsequence for the build: this touches `
-          + 'the thermal path, so `thermal_sim.inp` is now stale and the BOM has one fewer '
-          + 'single-sourced line.';
+        ? `Recorded “${subject}” in the demo log. Review the assumptions before acting.`
+        : `Merged “${subject}” into the demo log. No design files were changed.`;
 
     return { regime, text, acted: regime !== 'DIFFUSE', effort, flagged };
   }
 
   // The read path: the same summary the server's offline responder gives, built
-  // from measured dwell rather than from what anyone said they preferred.
+  // from simulated dwell rather than from what anyone said they preferred.
   function answerPayload() {
     const considered = [...project.variants]
       .sort((a, b) => b.attention_seconds - a.attention_seconds)[0];
     const lines = [
       `${project.name} — ${project.description}`, '',
       `${project.stats.totalContributions} recorded decisions, ${project.stats.merged} merged, `
-      + `${project.stats.challenged} challenged. Average operator effort `
+      + `${project.stats.challenged} challenged. Average simulated score `
       + `${project.stats.averageEffort ?? 'n/a'}.`, '',
       'Designs on the table:',
       ...project.variants.map((v) => `  · ${v.label} (v${v.version}, ${v.status}) — `
-        + `${v.attention_seconds.toFixed(0)}s of measured attention. ${v.summary}`),
+        + `${v.attention_seconds.toFixed(0)}s of simulated dwell. ${v.summary}`),
     ];
     if (considered && considered.attention_seconds > 0) {
-      lines.push('', `Most considered: ${considered.label}, by measured dwell.`);
+      lines.push('', `Longest simulated dwell on ${considered.label}.`);
     }
     return { regime: 'ANSWER', text: lines.join('\n'), acted: false,
              effort: null, flagged: false };
@@ -436,7 +430,7 @@
     const badge = document.createElement('div');
     badge.id = 'demo-badge';
     badge.innerHTML = '<b>DEMO</b> simulated bench · '
-      + '<a href="/">what this is</a>';
+      + '<a href="/about">what this is</a>';
     badge.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9999;'
       + 'font:11px/1.4 ui-monospace,SF Mono,Menlo,monospace;letter-spacing:.04em;'
       + 'background:rgba(16,19,25,0.92);border:1px solid #232936;border-radius:999px;'

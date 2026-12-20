@@ -1,11 +1,6 @@
-"""The project side: a hardware project whose history records how hard you were
-thinking when you changed it.
+"""In-memory project history with heuristic scores and flag events.
 
-Every contribution carries the effort score measured at the moment it was
-written, plus whether the author deliberately flagged it. Downstream, the agent
-reads those scores instead of treating every line in the history as equally
-considered -- which is the whole point. A BOM swap you made at 3am while
-tab-completing is not the same evidence as one you flagged and defended.
+A score is a routing input. It cannot establish an author's state of mind.
 """
 
 from __future__ import annotations
@@ -66,11 +61,8 @@ class Artifact:
 class Variant:
     """A physical design option sitting on the table.
 
-    Prism knows where each one is; `position` is its left-to-right placement on
-    [-1, +1] so the attention tracker can map gaze onto it. `attention_seconds`
-    accumulates real dwell time, which is the interesting artifact: at the end of
-    a session you know which option the team actually considered, not just which
-    one they said they liked.
+    The camera reports horizontal positions on [-1, +1]. The tracker estimates
+    the selected zone, and `attention_seconds` accumulates time assigned to it.
     """
 
     id: str
@@ -80,10 +72,7 @@ class Variant:
     version: int = 1
     status: str = "candidate"      # candidate | promoted | redesign | archived
     attention_seconds: float = 0.0
-    # Seconds a hand was actually on or reaching for this object, from the desk
-    # camera. Distinct from attention_seconds, which is where the eyes were.
-    # Looking at something and picking it up are different kinds of interest,
-    # and the record is more honest for keeping them apart.
+    # Estimated handling time from desk vision, kept separate from zone dwell.
     interaction_seconds: float = 0.0
     notes: list[str] = field(default_factory=list)
 
@@ -96,7 +85,7 @@ class Variant:
 
 @dataclass
 class Contribution:
-    """One entry in the project history, scored by the author's measured state."""
+    """One entry in the project history, with an optional heuristic score."""
 
     id: str
     author: str
@@ -283,27 +272,25 @@ class ProjectStore:
     def history_for_agent(self, limit: int = 40) -> str:
         """The project history, rendered so the agent can weigh it.
 
-        Contributions are ordered oldest-first and annotated with the author's
-        measured state, because that annotation is the thing the agent is
-        supposed to reason over.
+        Contributions are ordered oldest-first and annotated with available scores.
         """
         lines = [f"PROJECT: {self.name}", f"DESCRIPTION: {self.description}", "", "ARTIFACTS:"]
         for a in self.artifacts:
             lines.append(f"  - {a.name} ({a.kind}, v{a.version}): {a.summary}")
 
         lines.append("")
-        lines.append("DESIGN VARIANTS ON THE TABLE (attention = measured dwell time):")
+        lines.append("DESIGN VARIANTS ON THE TABLE (attention = estimated zone dwell):")
         for v in self.variants:
             lines.append(
                 f"  - [{v.id}] {v.label} (v{v.version}, {v.status}): {v.summary}"
-                f" · looked at {v.attention_seconds:.0f}s"
+                f" · estimated dwell {v.attention_seconds:.0f}s"
                 f" · handled {v.interaction_seconds:.0f}s"
             )
             for note in v.notes:
                 lines.append(f"      note: {note}")
 
         lines.append("")
-        lines.append("HISTORY (oldest first; effort 0-100 measured from EEG at time of writing):")
+        lines.append("HISTORY (oldest first; effort is a heuristic score from 0 to 100):")
         recent = self.contributions[-limit:]
         if not recent:
             lines.append("  (empty)")

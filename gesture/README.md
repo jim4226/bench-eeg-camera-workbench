@@ -22,7 +22,7 @@ Every confirmed gesture broadcasts one JSON message:
 
 ## Setup
 
-Requires Python 3.9–3.12 (MediaPipe has no 3.13/3.14 wheels yet).
+Use Python 3.12 for compatibility with the pinned MediaPipe release.
 
 ```bash
 # from this folder, with a 3.12 venv active:
@@ -49,7 +49,7 @@ Keys in the preview window:
 
 ## Camera-free fallback (`mock_votes.py`)
 
-If MediaPipe won't install (no wheel for Python 3.13/3.14) or the camera won't
+If the pinned MediaPipe release won't install or the camera won't
 open before you present, run the stand-in instead. It speaks the identical
 protocol on the identical port, so the bench can't tell the difference — votes
 still route through attention and effort exactly as a real thumbs-up would.
@@ -65,14 +65,12 @@ When the bench (`backend/server.py`, port 8000) is running, this process also
 **subscribes back** to `ws://localhost:8000/ws`, so the camera overlay becomes a
 live readout of the fused verdict — on the one screen the audience is watching:
 
-- **Effort aura** — the silhouette glow opacity + skeleton thickness track live
-  EEG effort. Locked-in = bright and solid, diffuse = thin and dim.
-- **Focus tag** — a `focus: Shell A` label (top-right) shows which design the
-  operator is attending to, so the hand shows its referent *before* the verdict.
-- **Verdict flash** — when a vote resolves, the overlay shows what *actually*
-  happened, not the raw gesture: `APPROVED - Shell A promoted`,
-  `HELD - Shell A - you were diffuse`, `REJECTED - Shell B`, or
-  `no design in focus`. Same thumbs-up, visibly different outcome.
+- **Score** — the silhouette glow and skeleton thickness follow a heuristic
+  derived from blink rate, alpha power and stillness or a simulated value.
+  This project has no validation for mental workload.
+- **Focus tag** — the top-right label shows the estimated design zone.
+- **Verdict flash** — a response can show `APPROVED - Shell A promoted`,
+  `HELD - Shell A - for review`, `REJECTED - Shell B` or `no design in focus`.
 
 This needs **no backend changes** — the bench already broadcasts `tick` and
 `vote` events. It's fully optional and best-effort: if the bench is offline the

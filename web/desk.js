@@ -93,7 +93,7 @@ function draw() {
     if (isFocused && variant) {
       ctx.font = '14px ui-monospace, monospace';
       ctx.fillStyle = 'rgba(232,236,244,0.75)';
-      ctx.fillText(`${variant.attention_seconds.toFixed(0)}s attention`, rx, ry + rh + 24);
+      ctx.fillText(`${variant.attention_seconds.toFixed(0)}s estimated dwell`, rx, ry + rh + 24);
 
       // dwell ring: fills as the look is held, so intent is visible
       const dwell = Math.min(1, (attention?.dwell ?? 0) / 1.2);
@@ -198,7 +198,7 @@ function renderHud() {
   hud.effort.style.color = calibrating ? 'var(--dim)'
     : v < LOW ? 'var(--warn)' : v >= HIGH ? 'var(--focus)' : 'var(--text)';
   hud.label.textContent = calibrating ? 'calibrating'
-    : v < LOW ? 'diffuse' : v >= HIGH ? 'focused' : 'engaged';
+    : v < LOW ? 'low score' : v >= HIGH ? 'high score' : 'mid-range score';
 
   guard.classList.toggle('on', !calibrating && v < LOW);
 }
@@ -275,8 +275,8 @@ function connect() {
       }
       const verb = msg.vote === 'approve' ? 'Approved' : 'Rejected';
       banner.innerHTML = msg.binding
-        ? `<span class="accent">${verb} ${msg.variant.label}</span> — effort ${Math.round(msg.effort)}, ${msg.decisive ? 'merged' : 'staged for review'}.`
-        : `<span class="warn">${verb} ${msg.variant.label}</span> — effort ${Math.round(msg.effort)}. Held for review, not merged.`;
+        ? `<span class="accent">${verb} ${msg.variant.label}</span> — score ${msg.effort === null ? "n/a" : Math.round(msg.effort)}, ${msg.decisive ? 'merged' : 'staged for review'}.`
+        : `<span class="warn">${verb} ${msg.variant.label}</span> — score ${msg.effort === null ? "n/a" : Math.round(msg.effort)}. Held for review, not merged.`;
     }
 
     if (msg.type === 'flag') {

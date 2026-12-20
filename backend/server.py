@@ -137,7 +137,7 @@ async def _on_vote(vote: str, payload: dict) -> None:
     if variant is None:
         await _broadcast({
             "type": "vote_unresolved", "vote": vote,
-            "reason": "no design was being attended to when the vote landed",
+            "reason": "no design zone was selected",
         })
         return
 
@@ -156,19 +156,16 @@ async def _on_vote(vote: str, payload: dict) -> None:
 
     verb = "Approved" if vote == "approve" else "Rejected"
     body = (
-        f"{verb} {variant.label} by gesture while attending to it"
+        f"{verb} {variant.label} by gesture in the selected zone"
         f" ({payload.get('confidence', 0):.0%} gesture confidence)."
     )
     if reverted:
         body += " Sent back to design — back to the drawing board."
     if not binding:
-        # Unmeasured is not the same claim as diffuse. Saying "the operator was
-        # diffuse" when the headband had not produced a reading yet would be
-        # asserting a measurement we never took.
         body += (
             " No effort reading yet — held for review rather than merged."
             if effort is None else
-            " Operator was diffuse — held for review rather than merged."
+            " Low score — held for review."
         )
 
     store.add_contribution(
@@ -390,12 +387,7 @@ def get_state() -> dict:
 
 @app.post("/api/agent")
 async def post_agent(req: AgentRequest) -> dict:
-    """Send something to the agent, scored by the state you were in.
-
-    The effort attached is the one measured *now*, at the moment of submission --
-    not an average over the session. That is the whole mechanism: the same
-    sentence gets a different response depending on who you were when you wrote it.
-    """
+    """Route a change using the current score or return a read-only answer."""
     if req.intent == "ask":
         result = await asyncio.to_thread(agent.answer, req.message)
         payload = {"contribution": None, "agent": result, "question": req.message}
@@ -482,6 +474,7 @@ if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
     @app.get("/")
+    @app.get("/control")
     def index() -> FileResponse:
         """Control view — the operator's screen."""
         return FileResponse(WEB_DIR / "index.html")

@@ -154,14 +154,14 @@ def handle_bench_message(msg):
             elif msg.get("binding"):
                 set_flash(f"APPROVED - {label} - staged", C_APPROVE)
             else:
-                set_flash(f"HELD - {label} - you were diffuse", C_HOLD)
+                set_flash(f"HELD - {label} - for review", C_HOLD)
         else:  # reject
             if msg.get("reverted"):
                 set_flash(f"REJECTED - {label} - back to the drawing board", C_REJECT)
             elif msg.get("binding"):
                 set_flash(f"REJECTED - {label} - staged", C_REJECT)
             else:
-                set_flash(f"HELD - {label} - you were diffuse", C_HOLD)
+                set_flash(f"HELD - {label} - for review", C_HOLD)
     elif t == "vote_unresolved":
         set_flash("no design in focus", C_NEUTRAL)
 

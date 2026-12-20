@@ -597,7 +597,7 @@ function select(i) {
 /* --------------------------------------------------------------- the bench */
 
 /* Optional. When the bench is up, the part in your hand is the part the bench
-   says you are attending to, and the glow tracks measured effort -- so the
+   selects as a target, and the glow tracks the signal score -- so the
    render is not a viewer, it is the same fused state the table is showing. */
 function connectBench() {
   let ws;
@@ -637,7 +637,7 @@ function connectBench() {
     }
     if (msg.type === 'vote') {
       flash(`${msg.vote === 'approve' ? 'APPROVED' : 'REJECTED'} · ${msg.variant.label}` +
-        (msg.binding ? '' : ' · held, you were diffuse'), msg.vote === 'approve' ? '#8FBF9F' : '#FF7454');
+        (msg.binding ? '' : ' · held for review'), msg.vote === 'approve' ? '#8FBF9F' : '#FF7454');
     }
   };
 }

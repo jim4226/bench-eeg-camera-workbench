@@ -10,18 +10,13 @@ and the two shapes Bench cares about are:
 
 That `origin` field is the seam. Boxic already distinguishes a decision reached
 by talking to the project from one typed in by hand; Bench is simply a third
-origin — a decision reached at the physical bench, with the operator's measured
-state attached.
+origin — a decision reached at the physical bench, with a heuristic score
+attached when available.
 
 Because `data` is jsonb, the extra keys Bench adds (`effort`, `weight`,
 `attentionSeconds`) ride along without a migration. Anything that reads a
 decision today keeps working; anything that wants the state can ask for it. That
 is what makes this a small change on Boxic's side rather than a schema argument.
-
-Why attach effort at all: a project history where every entry is weighted by how
-considered it was is training data no software repo has. "Walk me through this
-project" can then answer with the decisions that were actually deliberated,
-instead of averaging them with the ones someone tab-completed at 3am.
 
 Boxic's MCP surface is currently read-only (`list_workspaces`, `list_projects`,
 `get_project`), so this module writes by producing Boxic-shaped documents for
@@ -65,7 +60,7 @@ def contribution_to_decision(contribution, version_id: str | None = None) -> dic
     # the decision was reached.
     state = "flagged deliberately" if contribution.flagged else contribution.label
     measured = "unmeasured" if effort is None else f"{effort:.0f}/100"
-    body += f"\n\n— recorded at the bench · operator effort {measured} ({state})"
+    body += f"\n\n— recorded at the bench · signal score {measured} ({state})"
 
     return {
         "id": _decision_id(),
@@ -100,9 +95,7 @@ DEFAULT_VERSION_STATUS = "working"
 def variant_to_version(variant, number: int) -> dict:
     """Map a design variant on the table onto a Boxic Version.
 
-    `attentionSeconds` is the interesting addition: measured dwell time, so the
-    record shows which option the team actually considered rather than only
-    which one they ended up saying they liked.
+    `attentionSeconds` is estimated time assigned to a design zone.
     """
     return {
         "id": f"ver_{variant.id}",

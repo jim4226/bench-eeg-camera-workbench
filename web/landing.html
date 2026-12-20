@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23FF7454'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23FFF6EC'/%3E%3C/svg%3E">
-<title>Bench — the workbench knows what you're looking at</title>
-<meta name="description" content="An overhead camera watches the desk, an EEG headband watches the person, and together they turn a physical workbench into a project history an agent can reason over.">
-<meta property="og:title" content="Bench — the workbench knows what you're looking at">
-<meta property="og:description" content="Gesture says what the verdict is. Attention says what it applies to. Effort says whether it binds.">
+<title>Bench — EEG and camera workbench for design reviews</title>
+<meta name="description" content="Explore a simulated design review with camera tracking, gesture votes and a headband score. Watch the hardware recording separately.">
+<meta property="og:title" content="Bench — EEG and camera workbench for design reviews">
+<meta property="og:description" content="See how gestures and a signal heuristic change a design log. Try the simulation or watch the hardware recording.">
+<meta property="og:image" content="https://foundersinchacknight.netlify.app/preview.png">
+<meta name="twitter:card" content="summary_large_image">
 
 <!-- Funnel Display comes from fonts.css, inlined, so the headline face survives
      the venue wifi dying. Nunito is only the body text and is not inlined, so it
@@ -244,8 +246,8 @@ footer a{color:#FFF3E4}
     <a class="logo" href="/"><span class="mark"><i></i></span> Bench</a>
     <span class="nav-sub">Thermal Camera Rev C</span>
     <div class="nav-right">
-      <a class="btn small" href="#what">What's built</a>
-      <a class="btn small primary" href="/surface">Open the demo →</a>
+      <a class="btn small" href="#what">Overview</a>
+      <a class="btn small primary" href="/control?demo=1">Try it →</a>
     </div>
   </div>
 </nav>
@@ -254,37 +256,36 @@ footer a{color:#FFF3E4}
   <div class="wrap">
     <span class="badge"><span class="pulse"></span> Founders Inc · Night Hack</span>
 
-    <h1>The workbench knows what you're <span class="pop">looking at</span>, and how hard you're thinking.</h1>
+    <h1>Which prototype got the <span class="pop">thumbs‑up?</span></h1>
 
-    <p class="sub">A camera watches the desk and draws on it. An EEG headband watches the
-    person. Together they turn what happens at a physical workbench into a project history
-    an agent can actually reason over.</p>
+    <p class="sub">Bench connects desk-camera positions and gesture votes to a design log.
+    A Muse headband supplies signals for a score that helps route votes for review.
+    We haven’t validated the score against mental workload.</p>
 
     <!-- The whole page has one job above the fold: get someone into the demo.
          Anything that competes with that button is in the way of it. -->
     <div class="launch">
-      <a class="btn primary launch-btn" href="/surface"><span class="play">▶</span> Open the demo</a>
+      <a class="btn primary launch-btn" href="/control?demo=1"><span class="play">▶</span> Try the simulation</a>
       <a class="btn" href="#live">See it on hardware</a>
       <button class="btn tour-launch" onclick="BenchTour.start()">Take the tour</button>
     </div>
 
     <p class="launch-note">
       <span class="chip sim">simulated bench</span>
-      no hardware, no install — Boxic Surface runs the whole sequence in this browser, right now.
+      Set the score with ↑ or ↓. Submit the same request twice, once at each extreme.
     </p>
   </div>
 </header>
 
 <section>
   <div class="wrap">
-    <div class="kicker">Why three sensors</div>
-    <h2 class="sect">How the three inputs divide the work</h2>
-    <p class="claim"><b>Gesture</b> says what the verdict is. <b>Attention</b> says what it
-    applies to. <b>Effort</b> says whether it binds.</p>
-    <p class="sect-sub">An approve while focused promotes the design. The same approve while
-    diffuse is recorded but held for review. That distinction is invisible to a camera and
-    trivial for the headband — which is the cleanest statement of why the EEG earns its place
-    on the desk. Watch the demo for half a minute and it makes that argument twice.</p>
+    <div class="kicker">One vote, three inputs</div>
+    <h2 class="sect">How a design moves forward</h2>
+    <p class="claim">A <b>gesture</b> supplies the vote. A <b>zone estimate</b> selects
+    a design. A <b>score</b> helps route the vote.</p>
+    <p class="sect-sub">At 65 or above, a thumbs-up promotes the selected design.
+    Below 35, the same vote goes to review. Try the
+    <a href="/control?demo=1">simulated control view</a> to explore these thresholds.</p>
 
     <div class="grid3">
       <div class="tile">
@@ -296,16 +297,16 @@ footer a{color:#FFF3E4}
       </div>
       <div class="tile t2">
         <span class="num">2</span>
-        <h3>Attention</h3>
-        <p>Horizontal EOG catches the switch, alpha lateralisation holds it. Every quantity is
-        a contrast between two electrodes, so there is no calibration step.</p>
+        <h3>Zone estimate</h3>
+        <p>Bench uses left/right differences in eye movement signals and alpha power to
+        estimate which object a vote concerns. It can select the wrong one.</p>
         <span class="tag">the referent</span>
       </div>
       <div class="tile t3">
         <span class="num">3</span>
-        <h3>Effort</h3>
-        <p>Blink rate, alpha and stillness. Below threshold the agent asks a question instead
-        of acting, and destructive operations lock.</p>
+        <h3>Score</h3>
+        <p>The Python pipeline combines blink rate, alpha power and stillness.
+        A low score prompts the agent to ask for clarification.</p>
         <span class="tag">the gate</span>
       </div>
     </div>
@@ -316,23 +317,21 @@ footer a{color:#FFF3E4}
   <div class="wrap">
     <div class="kicker">The pieces</div>
     <h2 class="sect">What's built</h2>
-    <p class="sect-sub">Every page on this host is driven by a simulated bench, and says so.
-    The real thing is a Python process on a laptop with a headband and two cameras attached,
-    which no static host can run — so when nothing answers, the pages fall back to a
-    browser-side simulator that speaks the identical event stream. That fallback is the same
-    design rule the backend was built on: nothing downstream knows what produced its events.</p>
+    <p class="sect-sub">The hosted control, desk and record views use synthetic events.
+    Each runs its own example in your browser. The Python server connects to headbands
+    and cameras on a local network. The optional hand and phone views can ask for camera access.</p>
 
     <div class="rows">
       <div class="row">
-        <div class="row-name">Operator state</div>
-        <div class="row-what">Muse EEG — effort score, left/right attention, and a deliberate
-        double-blink flag that overrides the meter.</div>
+        <div class="row-name">Headband</div>
+        <div class="row-what">A signal score, a left/right estimate and a double-blink
+        flag that can override the score for a typed change on the Python server.</div>
         <div class="row-state">built</div>
       </div>
       <div class="row">
         <div class="row-name">Desk vision</div>
-        <div class="row-what">Background subtraction against an empty-desk reference. No model,
-        no labels, no GPU — and it does not care what you put down.</div>
+        <div class="row-what">Background subtraction against an empty-desk reference.
+        Lighting changes and occlusion can disrupt tracking.</div>
         <div class="row-state">built</div>
       </div>
       <div class="row">
@@ -343,15 +342,14 @@ footer a{color:#FFF3E4}
       </div>
       <div class="row">
         <div class="row-name">Hands</div>
-        <div class="row-what">MediaPipe landmarks on whichever camera is watching. The index
-        fingertip answers which design you are touching, and handling time is kept separate
-        from looking time.</div>
+        <div class="row-what">Optional hand landmarks estimate which design is being
+        handled. Bench tracks that time separately from time assigned to each zone.</div>
         <div class="row-state">built</div>
       </div>
       <div class="row">
         <div class="row-name">The record</div>
-        <div class="row-what">Every entry carries the measured state of the person who wrote it,
-        and every design carries the seconds it was actually looked at.</div>
+        <div class="row-what">A log of decisions, flags, available scores and estimated
+        time per design. An agent can summarize the record.</div>
         <div class="row-state">built</div>
       </div>
     </div>
@@ -395,18 +393,13 @@ footer a{color:#FFF3E4}
      form of "live demo" on a host that cannot hold a WebSocket to a headband. -->
 <section id="live">
   <div class="wrap">
-    <div class="kicker">About the live one</div>
-    <h2>The bench itself is hardware.</h2>
-    <p>A Muse headband reading effort and attention, an overhead camera or a paired phone
-    watching the desk, and a laptop holding it together over WebSockets. A website cannot run
-    any of that — so <b>everything on this host is the simulator, honestly labelled</b>. A
-    simulated effort score presented as a measured one would be the single dishonest thing in
-    this project.</p>
-    <!-- The recording. Not autoplaying and not muted-looping in the corner:
-         it is the evidence for everything the rest of the page claims, so it
-         gets played deliberately, with sound, at the size it was shot. -->
+    <div class="kicker">Hardware recording · 55 seconds</div>
+    <h2>A run with a headband and camera</h2>
+    <p>This recording shows the equipment in use. The numerical checks in the
+    repository used simulated signals. The video provides no independent measure
+    of gaze or mental workload.</p>
     <figure class="reel" id="live-demo">
-      <video controls playsinline preload="metadata" src="/live-demo.mp4"></video>
+      <video controls playsinline preload="metadata" src="/static/live-demo.mp4"></video>
       <figcaption>The bench running on hardware — headband, camera, desk.</figcaption>
     </figure>
   </div>
@@ -415,53 +408,44 @@ footer a{color:#FFF3E4}
 <section class="tint-mint">
   <div class="wrap">
     <div class="kicker">On your own machine</div>
-    <h2 class="sect">Run the real one</h2>
-    <p class="sect-sub">The same files this site serves, driving real hardware. With a Muse:
-    <code class="inline">EEG_SOURCE=osc</code> for Mind Monitor on a phone, or
-    <code class="inline">EEG_SOURCE=brainflow</code> for native BLE.</p>
-<pre><span class="c"># the bench: simulated subject, no hardware needed</span>
-pip install -r requirements.txt
-python -m backend.server <span class="k">--https</span>
-
-<span class="c"># scan the QR on the control view to use your phone as the desk camera,</span>
-<span class="c"># or run the overhead webcam service instead</span>
-python desk/desk_server.py --synthetic
-
-<span class="c"># votes, with or without a camera</span>
-python gesture/gesture_server.py
-python gesture/mock_votes.py</pre>
+    <h2 class="sect">Reproduce the simulation</h2>
+    <p class="sect-sub">Use Python 3.12 in a fresh virtual environment. From the repository
+    root, run the tests and start the server on your machine. See the
+    <a href="https://github.com/jim4226/bench-eeg-camera-workbench#optional-inputs-and-hardware">hardware guide</a>
+    before connecting cameras or a headband. The separate camera and vote servers
+    listen on all network interfaces.</p>
+<pre>python -m pip install -r requirements-dev.txt
+unset ANTHROPIC_API_KEY
+export EEG_SOURCE=sim
+python -m pytest
+python -m uvicorn backend.server:app --host 127.0.0.1 --port 8000</pre>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <div class="kicker">Credibility</div>
-    <h2 class="sect">What we deliberately did not build</h2>
-    <p class="sect-sub">This list is an asset, not an apology — overclaiming is how EEG demos die.</p>
+    <div class="kicker">Evidence and limits</div>
+    <h2 class="sect">What the demo can show</h2>
     <ul class="ledger">
-      <li><b>No frontal-theta "focus score."</b> The workload literature measures frontal
-      <i>midline</i> theta at Fz/FCz. Muse has no midline electrode and references to FPz, which
-      cancels those potentials rather than attenuating them — and the blink artifact sits in the
-      same band 50× larger. The meter would be a blink counter in a lab coat.</li>
-      <li><b>No theta/beta "attention" metric.</b> Discredited in its own clinical literature, and
-      on dry electrodes the beta band is dominated by jaw muscle.</li>
-      <li><b>No error-related potentials.</b> The ERN comes from anterior cingulate and peaks at
-      FCz. We have no central electrode. Structurally unmeasurable here.</li>
-      <li><b>Nothing that "reads your thoughts."</b> Four dry electrodes, two of which are
-      functionally EOG sensors.</li>
+      <li><b>Software behavior.</b> Tests check how synthetic inputs and preset scores
+      affect a sample project. Merges update the demo log only.</li>
+      <li><b>Simulated signals.</b> The browser generates scores directly. The Python
+      simulator generates synthetic samples and runs the estimator.</li>
+      <li><b>Uncertainty.</b> Head movement, eye state and electrode contact can change
+      the score. Its thresholds are prototype choices. Never use them for physical safety.</li>
     </ul>
 
     <div style="margin-top:36px">
-      <a class="btn primary launch-btn" href="/surface"><span class="play">▶</span> Open the demo</a>
+      <a class="btn primary launch-btn" href="/control?demo=1"><span class="play">▶</span> Try the simulation</a>
     </div>
   </div>
 </section>
 
 <footer>
   <div class="foot-in">
-    Bench — built at the Founders Inc hackathon.
-    <a href="https://github.com/jim4226/FoundersIncHackathon">Source on GitHub</a>.<br>
-    The pages on this host are driven by a simulator; the hardware loop runs on a laptop.
+    Built at the Founders Inc hackathon. Alper Sametoglu built the gesture recognizer and
+    reject flow. Jaron Mohammed built the rest with Claude’s coding assistance.<br>
+    <a href="https://github.com/jim4226/bench-eeg-camera-workbench">Source, tests and attribution on GitHub</a>
   </div>
 </footer>
 

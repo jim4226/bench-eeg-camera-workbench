@@ -1,17 +1,8 @@
-"""The agent that reads your effort level before it reads your prompt.
+"""Route change requests by a score or flag and answer questions from the log.
 
-The gate is the product. Three regimes:
-
-  diffuse   Measured effort below the low threshold and no deliberate flag. The
-            agent refuses to touch the project and asks one pointed question
-            instead. This is the demo's whole argument: the same sentence gets a
-            different response depending on the state of the person who typed it.
-  neutral   It acts, but marks the change for review.
-  focused   Effort above the high threshold, or the author double-blinked to
-            flag it. Treated as considered intent and merged.
-
-A flag always beats a low reading. The human overriding the meter on purpose is
-a stronger signal than the meter.
+DIFFUSE, REVIEW and CONSIDERED are software branches. A score can come from
+simulated signals, a headband heuristic or an explicit override. The labels
+do not establish an author's intent or workload.
 """
 
 from __future__ import annotations
@@ -33,14 +24,12 @@ SYSTEM_PROMPT = """You are the engineering agent for a hardware project. You hav
 the project's full history: CAD, PCB, firmware, simulation and BOM artifacts, plus \
 every decision anyone has recorded.
 
-What makes you unusual: each contribution in the history carries an `effort` score \
-from 0-100, measured from the author's EEG at the moment they wrote it, and a \
-`weight` derived from it. High-effort and author-flagged contributions are considered \
-intent. Low-effort ones were typed while the author was diffuse -- half-attending, \
-tab-completing, tired. Weigh the history accordingly. When two entries conflict, the \
-higher-weighted one generally wins, and you should say so explicitly when it matters.
+Each contribution may carry an `effort` score from 0 to 100 and an associated \
+weight. The score can be simulated, manually specified or derived from blink rate, \
+alpha power and stillness. Use it only as a routing heuristic. Never infer an \
+author's intent, workload or mental state from the score or its label.
 
-You will be told the current author's measured state with each request. Follow the \
+You will be told the current score with each request. Follow the \
 regime you are given:
 
 - DIFFUSE: Do not modify the project. Reply in 2-3 sentences: name what is \
@@ -59,12 +48,9 @@ ANSWER_PROMPT = """You are the engineering agent for a hardware project, answeri
 questions about it. You have the full record: CAD, PCB, firmware, simulation and BOM \
 artifacts, the design variants on the bench, and every decision anyone recorded.
 
-Each decision carries an `effort` score from 0-100, measured from the author's EEG at \
-the moment they wrote it, and each design variant carries `attention` -- the measured \
-seconds the team actually spent looking at it. Use both. When you summarise, say which \
-decisions were considered and which were made while the author was diffuse, and which \
-option genuinely got looked at rather than merely talked about. That distinction is the \
-whole reason this record is worth more than a chat log.
+The `effort` score and `attention` time are heuristics that may be simulated. \
+Report the score and estimated time assigned to a design zone when helpful. \
+Do not treat either as proof of workload, gaze, intent or preference.
 
 Answer directly and concretely, in a few short paragraphs. Do not modify anything -- \
 this is a read. Do not pad or flatter. Engineers are reading this."""
@@ -136,18 +122,18 @@ class ProjectAgent:
         lines = [
             f"{self.store.name} — {self.store.description}", "",
             f"{stats['totalContributions']} recorded decisions, {stats['merged']} merged, "
-            f"{stats['challenged']} challenged. Average operator effort {stats['averageEffort']}.",
+            f"{stats['challenged']} challenged. Average signal score {stats['averageEffort']}.",
             "",
             "Designs on the table:",
         ]
         for v in self.store.variants:
             lines.append(
                 f"  · {v.label} (v{v.version}, {v.status}) — "
-                f"{v.attention_seconds:.0f}s of measured attention. {v.summary}"
+                f"{v.attention_seconds:.0f}s of estimated dwell. {v.summary}"
             )
         considered = max(self.store.variants, key=lambda v: v.attention_seconds, default=None)
         if considered and considered.attention_seconds > 0:
-            lines += ["", f"Most considered: {considered.label}, by measured dwell."]
+            lines += ["", f"Longest estimated dwell on {considered.label}."]
         return "\n".join(lines)
 
     def respond(self, message: str, effort: float | None, flagged: bool) -> dict:
@@ -175,7 +161,7 @@ class ProjectAgent:
         prompt = (
             f"{context}\n\n"
             f"--- CURRENT REQUEST ---\n"
-            f"Author's measured effort: {effort_str}\n"
+            f"Signal score: {effort_str}\n"
             f"Author flagged this deliberately: {'yes' if flagged else 'no'}\n"
             f"Regime: {regime}\n\n"
             f"Request: {message}"
@@ -193,23 +179,12 @@ class ProjectAgent:
         subject = self._subject(message)
         if regime == "DIFFUSE":
             return (
-                f"Holding off on {subject} — the request is underspecified as written, "
-                f"and there are three merged decisions it would contradict.\n\n"
-                f"One question before I touch anything: what is the constraint driving "
-                f"this — thermal, cost, or lead time?\n\n"
-                f"If you meant it as stated, double-blink to flag it and I'll apply it as-is."
+                f"Holding “{subject}” for clarification. Which constraint is driving "
+                "the request — thermal performance, cost or lead time?"
             )
         if regime == "REVIEW":
-            return (
-                f"Applied to {subject} and staged for review.\n\n"
-                f"Least certain assumption: that this supersedes the earlier decision on "
-                f"the same artifact rather than sitting alongside it. Flag it if that's wrong."
-            )
-        return (
-            f"Done — {subject} updated and merged.\n\n"
-            f"Consequence for the build: this touches the thermal path, so "
-            f"`thermal_sim.inp` is now stale and the BOM has one fewer single-sourced line."
-        )
+            return f"Recorded “{subject}” in the demo log. Review the assumptions before acting."
+        return f"Merged “{subject}” into the demo log. No design files were changed."
 
     @staticmethod
     def _subject(message: str) -> str:
