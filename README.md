@@ -18,10 +18,11 @@ hardware session. It provides no ground truth for effort or gaze.
 **Who built it.** At the July 2026 Founders Inc hackathon, Alper Sametoglu
 implemented the [gesture module](https://github.com/jim4226/bench-eeg-camera-workbench/commit/72ee47fbb58a1d6dc3549ff00e8a13e4e5b4ce2d)
 (except `mock_votes.py`) and the [reject flow](https://github.com/jim4226/bench-eeg-camera-workbench/commit/7af6acfe919ad58d011998d0352171104d1bda73).
-Jaron Mohammed built the rest with Claude’s coding assistance, including
-the [EEG pipeline](https://github.com/jim4226/bench-eeg-camera-workbench/commit/b47f2df1d7e776618686a4cec49e44e928d18512),
+Jaron Mohammed [integrated Bench](https://github.com/jim4226/bench-eeg-camera-workbench/commit/e4376b2e2596d432f06a5b9931eaf5d2b9653312)
+and [describes building the remaining components with AI assistance](https://github.com/jim4226/bench-eeg-camera-workbench/blob/20cabe54c76c3e8a87b966859bf60ddd3458590d/README.md).
+Git credits Claude as the author of the [EEG pipeline](https://github.com/jim4226/bench-eeg-camera-workbench/commit/b47f2df1d7e776618686a4cec49e44e928d18512),
 [phone camera](https://github.com/jim4226/bench-eeg-camera-workbench/commit/a6c2e24b2cd3f97e1327196f10131a7bb3f4dc1a)
-and mock votes. This hackathon project is separate from [Jaron’s research](https://jaronm.com/research).
+and [mock votes](https://github.com/jim4226/bench-eeg-camera-workbench/commit/00f32d5ef7306a64e230be00b48ac0755f18aed2). This hackathon project is separate from [Jaron’s research](https://jaronm.com/research).
 
 ## Reproduce the simulation
 
