@@ -10,11 +10,9 @@ the same axis `LateralAttention` reports gaze on. That is the whole join: the
 camera says WHERE things are, the headband says WHICH ONE you are attending to,
 and neither needs to know about the other.
 
-Objects on the desk are bound to design variants in order, left to right. When
-the camera sees fewer objects than the project has variants, the extras keep
-their last known position rather than snapping to centre -- a hand passing over
-the desk briefly hides an object, and the highlight should not jump because
-someone reached across.
+A complete view establishes the initial left-to-right pairing. Each camera
+then keeps the same tracker IDs through crossings, occlusions and archival.
+An unresolved object is left unlabelled until it can be paired safely.
 """
 
 from __future__ import annotations
@@ -88,40 +86,64 @@ class DeskBridge:
                 await self.on_frame(payload)
 
 
-def handled_variant(objects: list[dict], hands: list[dict], variants: list) -> str | None:
-    """Which variant a hand is currently on, if any.
+class DeskBindings:
+    """Associate tracker IDs with *all* original slots before excluding archives.
 
-    The hand is a far more direct referent than inferred gaze: reaching for a
-    thing is unambiguous in a way that looking in its direction is not. The
-    camera resolves WHAT, which leaves the headband only to say how much it
-    mattered -- and the two agreeing is a stronger signal than either alone.
+    The tracker preserves IDs during short occlusions. A newly seen object
+    can inherit a missing slot only in a complete, unambiguous frame. A new
+    calibration or a camera switch starts a new tracker namespace.
     """
-    touched = {h.get("touching") for h in hands if h.get("touching")}
-    if not touched:
-        return None
 
-    live = [v for v in variants if v.status != "archived"]
-    ordered = sorted(objects, key=lambda o: o.get("position", 0.0))
-    for index, obj in enumerate(ordered):
-        if obj.get("id") in touched and index < len(live):
-            return live[index].id
-    return None
+    def __init__(self):
+        self.by_object: dict[str, str] = {}
+        self.origin: str | None = None
+
+    def update(self, objects: list[dict], variants: list, origin: str = "camera") -> list[dict]:
+        if origin != self.origin:
+            self.by_object.clear()
+            self.origin = origin
+
+        slots = sorted(variants, key=lambda v: v.position)
+        valid = [o for o in objects if o.get("id") is not None and "position" in o]
+        ids = {o["id"] for o in valid}
+        if len(ids) != len(valid):  # ambiguous frame, including duplicate IDs
+            return [{**o, "variantId": None} for o in objects]
+
+        retained = {key: val for key, val in self.by_object.items() if key in ids}
+        if (len(valid) == len(slots) == len(objects)
+                and len({o["position"] for o in valid}) == len(valid)):
+            if not retained:
+                ordered = sorted(valid, key=lambda o: o["position"])
+                self.by_object = {o["id"]: v.id for o, v in zip(ordered, slots)}
+            elif len(retained) == len(slots) - 1:
+                # The remaining variant is unambiguous even after a crossing.
+                missing = [v.id for v in slots if v.id not in retained.values()]
+                if len(missing) == 1:
+                    key = next(iter(ids - retained.keys()))
+                    self.by_object = {**retained, key: missing[0]}
+
+        live = {v.id for v in slots if v.status != "archived"}
+        result = []
+        for obj in objects:
+            vid = self.by_object.get(obj.get("id"))
+            result.append({**obj, "variantId": vid if vid in live else None})
+        return result
+
+
+def touched_variant(bound: list[dict], hands: list[dict]) -> str | None:
+    touched = {h["touching"] for h in hands if h.get("touching") is not None}
+    matches = {o["variantId"] for o in bound if o.get("id") in touched}
+    return matches.pop() if len(matches) == 1 else None
+
+
+def handled_variant(objects: list[dict], hands: list[dict], variants: list) -> str | None:
+    """Resolve one complete frame. Streaming callers should retain DeskBindings."""
+    return touched_variant(DeskBindings().update(objects, variants), hands)
 
 
 def bind_objects_to_variants(objects: list[dict], variants: list) -> dict[str, float]:
-    """Map detected objects onto variant ids, left to right.
-
-    Returns the zone map `LateralAttention` consumes. Variants with no matching
-    object keep their configured position, so a momentarily occluded object does
-    not drag the highlight across the table.
-    """
-    live = [v for v in variants if v.status != "archived"]
-    ordered = sorted(objects, key=lambda o: o.get("position", 0.0))
-
-    zones: dict[str, float] = {}
-    for index, variant in enumerate(live):
-        if index < len(ordered):
-            zones[variant.id] = float(ordered[index].get("position", variant.position))
-        else:
-            zones[variant.id] = variant.position
+    """Preview a frame against configured slots, including the archived slots."""
+    bound = DeskBindings().update(objects, variants)
+    zones = {v.id: v.position for v in variants if v.status != "archived"}
+    zones.update({o["variantId"]: float(o["position"]) for o in bound if o["variantId"]})
     return zones

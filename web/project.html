@@ -96,6 +96,24 @@ body { overflow-y: auto; display: block; }
 .nav a { color: var(--muted); text-decoration: none; }
 .nav a:hover { color: var(--focus); }
 .nav a.here { color: var(--text); font-weight: 600; }
+.demo-experiment { border-color: #305950; }
+.demo-experiment h2 { color: var(--focus); margin-bottom: 6px; }
+.demo-experiment p { max-width: 68ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.demo-experiment button { cursor:pointer; border:1px solid #42655e; background:transparent; color:var(--text);
+  font:inherit; font-size:14px; padding:10px 14px; border-radius:7px; }
+.demo-experiment button:hover, .demo-experiment button:focus-visible { border-color:var(--focus); }
+.demo-experiment button[aria-pressed="true"] { color:#0b2422; background:var(--focus); }
+.demo-options { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 9px; }
+#demo-result { font-size:14px; color:var(--text); }
+.commit-body, .cols > div, .repo-title { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:700px) {
+  .repo { padding:18px 15px 80px; }
+  .repo-head { flex-direction:column; gap:16px; }
+  .repo-stats { width:100%; gap:10px; justify-content:space-between; }
+  .rs { text-align:left; }
+  .card { padding:14px; }
+  .commit { grid-template-columns:56px minmax(0,1fr); gap:10px; }
+}
 </style>
 </head>
 <body>
@@ -116,6 +134,19 @@ body { overflow-y: auto; display: block; }
       <div class="rs"><span class="rs-num" id="s-challenged">0</span><span class="rs-cap">challenged</span></div>
     </div>
   </div>
+
+  <section id="demo-experiment" class="card demo-experiment" hidden>
+    <h2>Try a simulated design review</h2>
+    <p>Send the same request to change the shell wall to 1.6 mm. Change only the
+      score and watch the log. Scores are routing inputs. This demo uses no
+      sensors and changes no design files.</p>
+    <div class="demo-options" role="group" aria-label="Simulated score">
+      <button type="button" data-score="20" aria-pressed="false">20 · Low</button>
+      <button type="button" data-score="50" aria-pressed="false">50 · Neutral</button>
+      <button type="button" data-score="85" aria-pressed="false">85 · High</button>
+    </div>
+    <div role="status" id="demo-result">Choose a score to add a simulated request.</div>
+  </section>
 
   <div class="cols">
     <div>

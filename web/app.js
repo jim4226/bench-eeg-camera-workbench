@@ -261,13 +261,13 @@ function connect() {
     // attention estimate names the design, and the effort score decides whether
     // the verdict is binding or merely noted.
     if (msg.type === 'vote') {
-      const verb = msg.vote === 'approve' ? 'Approved' : 'Rejected';
+      const verb = msg.vote === 'approve' ? 'Voted to approve' : 'Voted to reject';
       const eff = msg.effort === null ? 'unmeasured' : Math.round(msg.effort);
       flashVariant(msg.variant.id, msg.vote, msg.binding);
       let outcome;
       if (msg.reverted) outcome = `sent back to design (v${msg.reverted.version}) — back to the drawing board`;
       else if (msg.promoted) outcome = 'promoted to main';
-      else if (msg.binding) outcome = 'staged for review';
+      else if (msg.status === 'proposed') outcome = 'staged for review';
       else outcome = null;
       toast(outcome
         ? `${verb} ${msg.variant.label} — score ${eff}, ${outcome}.`

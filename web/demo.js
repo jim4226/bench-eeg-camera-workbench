@@ -24,7 +24,8 @@
   const params = new URLSearchParams(location.search);
   if (params.get('live') === '1') return;
 
-  const FORCE = params.get('demo') === '1';
+  // Netlify serves only files. Avoid probing an API that cannot exist there.
+  const FORCE = params.get('demo') === '1' || location.hostname.endsWith('.netlify.app');
   // Set once anything proves there is no bench on this host, so the probe
   // happens once per page rather than once per request.
   let noBench = FORCE;
@@ -73,6 +74,7 @@
     project.stats = {
       totalContributions: project.contributions.length,
       merged,
+      proposed: project.contributions.filter((c) => c.status === 'proposed').length,
       challenged: project.contributions.filter((c) => c.status === 'challenged').length,
       flagged: project.contributions.filter((c) => c.flagged).length,
       averageEffort: scored.length
@@ -87,6 +89,12 @@
     if (effort < LOW) return 'diffuse';
     if (effort >= HIGH) return 'focused';
     return 'neutral';
+  }
+
+  function decisionStatus(effort, flagged = false) {
+    if (flagged || (effort != null && effort >= HIGH)) return 'merged';
+    if (effort != null && effort >= LOW) return 'proposed';
+    return 'challenged';
   }
 
   function contribute({ body, kind, effort, flagged = false, status, variantId = null }) {
@@ -216,7 +224,8 @@
     for (let y = 0; y < 540; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(960, y); ctx.stroke(); }
 
     const objects = [];
-    project.variants.filter((v) => v.status !== 'archived').forEach((v, i) => {
+    project.variants.forEach((v, i) => {
+      if (v.status === 'archived') return;
       const drift = Math.sin(t * 0.5 + i) * 9;
       const cx = ((v.position + 1) / 2) * 960 + drift;
       const w = i === 0 ? 188 : 208, h = i === 0 ? 178 : 158;
@@ -234,6 +243,7 @@
       ctx.stroke();
 
       objects.push({
+        variantId: v.id,
         id: `obj_${i + 1}`, label: `Object ${i + 1}`,
         bbox: [Math.round(x), Math.round(y), w, h],
         area: w * h,
@@ -279,29 +289,31 @@
 
   function vote(kind) {
     const variant = sim.zone ? project.variants.find((v) => v.id === sim.zone) : null;
-    if (!variant) {
+    if (!variant || variant.status === 'archived') {
       emit({ type: 'vote_unresolved', vote: kind,
              reason: 'no design zone was selected' });
       return;
     }
     const effort = Math.round(sim.effort);
-    const binding = effort >= LOW;
-    const decisive = effort >= HIGH;
+    const status = decisionStatus(effort);
+    const binding = status === 'merged';
+    const decisive = binding;
 
     let promoted = null, reverted = null;
     if (decisive && kind === 'approve') promoted = promote(variant.id);
     if (decisive && kind === 'reject') reverted = revert(variant.id);
 
-    let body = `${kind === 'approve' ? 'Approved' : 'Rejected'} ${variant.label} by gesture `
+    let body = `${kind === 'approve' ? 'Voted to approve' : 'Voted to reject'} ${variant.label} by gesture `
       + 'in the selected zone (simulated vote).';
     if (reverted) body += ' Sent back to design — back to the drawing board.';
-    if (!binding) body += ' Low score — held for review.';
+    if (status === 'proposed') body += ' Staged for review. No design change applied.';
+    if (status === 'challenged') body += ' Low score. Held for review.';
 
-    contribute({ body, kind: 'decision', effort, status: binding ? 'merged' : 'challenged',
+    contribute({ body, kind: 'decision', effort, status,
                  variantId: variant.id });
 
     emit({
-      type: 'vote', vote: kind, variant: { ...variant }, effort, binding, decisive,
+      type: 'vote', vote: kind, variant: { ...variant }, effort, binding, decisive, status,
       promoted: promoted ? { ...promoted } : null,
       reverted: reverted ? { ...reverted } : null,
       project,
@@ -311,8 +323,8 @@
   // Mirrors backend/agent.py's offline responder, including the gate: the same
   // sentence gets a different answer depending on the score.
   function agentReply(message, effort, flagged) {
-    const regime = (flagged || (effort !== null && effort >= HIGH)) ? 'CONSIDERED'
-      : (effort !== null && effort < LOW) ? 'DIFFUSE' : 'REVIEW';
+    const status = decisionStatus(effort, flagged);
+    const regime = { merged: 'CONSIDERED', proposed: 'REVIEW', challenged: 'DIFFUSE' }[status];
     const words = message.replace(/\s+/g, ' ').trim().replace(/\.$/, '').split(' ');
     const subject = words.slice(0, 8).join(' ').toLowerCase() + (words.length > 8 ? '…' : '');
 
@@ -323,7 +335,7 @@
         ? `Recorded “${subject}” in the demo log. Review the assumptions before acting.`
         : `Merged “${subject}” into the demo log. No design files were changed.`;
 
-    return { regime, text, acted: regime !== 'DIFFUSE', effort, flagged };
+    return { regime, text, acted: status === 'merged', effort, flagged };
   }
 
   // The read path: the same summary the server's offline responder gives, built
@@ -425,8 +437,34 @@
 
   /* ----------------------------------------------------------- the shims */
 
+  // Wire the exercise only inside the simulated transport. Never send its
+  // sample request to the live bench, even if the real server reconnects.
+  function enableExperiment() {
+    const panel = document.getElementById('demo-experiment');
+    if (!panel) return;
+    panel.hidden = false;
+    const buttons = panel.querySelectorAll('button[data-score]');
+    const explanations = {
+      challenged: 'Challenged. Ask which constraint justifies the change.',
+      proposed: 'Proposed. The request is waiting for review.',
+      merged: 'Merged into the simulated record. The design file is unchanged.',
+    };
+    buttons.forEach((button) => button.addEventListener('click', () => {
+      sim.lastTouched = Date.now();
+      const body = 'Change the shell wall to 1.6 mm';
+      const effort = Number(button.dataset.score);
+      const status = decisionStatus(effort);
+      const entry = contribute({ body, kind: 'change', effort, status });
+      entry.agent_response = agentReply(body, effort, false).text;
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      document.getElementById('demo-result').textContent = explanations[status];
+      emit({ type: 'project', project });
+    }));
+  }
+
   function markPage() {
     if (document.getElementById('demo-badge')) return;
+    enableExperiment();
     const badge = document.createElement('div');
     badge.id = 'demo-badge';
     badge.innerHTML = '<b>DEMO</b> simulated bench · '
@@ -599,7 +637,7 @@
       const result = agentReply(body.message, effort, body.flagged || false);
       const contribution = contribute({
         body: body.message, kind: 'change', effort, flagged: body.flagged || false,
-        status: result.regime === 'DIFFUSE' ? 'challenged' : 'merged',
+        status: decisionStatus(effort, body.flagged),
       });
       contribution.agent_response = result.text;
       const payload = { contribution, agent: result };

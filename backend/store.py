@@ -28,6 +28,16 @@ def classify_effort(effort: float | None, flagged: bool = False) -> str:
     return "neutral"
 
 
+def contribution_status(effort: float | None, flagged: bool = False) -> str:
+    """Use the same decision boundary for a change request and a gesture."""
+    label = classify_effort(effort, flagged)
+    if label in ("focused", "flagged"):
+        return "merged"
+    if label == "neutral":
+        return "proposed"
+    return "challenged"
+
+
 def confidence_weight(effort: float | None, flagged: bool = False) -> float:
     """How much the agent should trust this contribution, 0-1.
 
@@ -263,6 +273,7 @@ class ProjectStore:
         return {
             "totalContributions": total,
             "merged": merged,
+            "proposed": sum(c.status == "proposed" for c in self.contributions),
             "challenged": len([c for c in self.contributions if c.status == "challenged"]),
             "flagged": len([c for c in self.contributions if c.flagged]),
             "averageEffort": avg,

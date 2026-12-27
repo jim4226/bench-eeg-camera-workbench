@@ -84,7 +84,7 @@ function draw() {
     ctx.restore();
 
     // label above the box
-    const variant = variants[i];
+    const variant = variants.find((v) => v.id === obj.variantId);
     const name = variant ? variant.label : obj.label;
     ctx.font = `${isFocused ? '600 ' : ''}20px -apple-system, system-ui, sans-serif`;
     ctx.fillStyle = colour;
@@ -183,10 +183,8 @@ function roundRect(x, y, w, h, r) {
 }
 
 function focusedIndex() {
-  // Objects and variants are bound left-to-right by the backend, so the
-  // attended variant's index is the attended object's index.
   if (!attention || attention.confidence <= 0.35 || !attention.zone) return -1;
-  return variants.findIndex((v) => v.id === attention.zone);
+  return objects.findIndex((o) => o.variantId === attention.zone);
 }
 
 /* --------------------------------------------------------------- render */
@@ -257,7 +255,7 @@ function connect() {
       if (feed.hidden === false) {
         const held = handledVariant ? variants.find((v) => v.id === handledVariant) : null;
         const idx = focusedIndex();
-        const variant = held || (idx >= 0 ? variants[idx] : null);
+        const variant = held || variants.find((v) => v.id === objects[idx]?.variantId);
         banner.innerHTML = variant
           ? `${held ? 'Holding' : 'Looking at'} <span class="accent">${variant.label}</span>` +
             ` — thumbs-up to approve, double-blink to flag.`
@@ -269,14 +267,15 @@ function connect() {
       const colour = msg.vote === 'approve'
         ? (msg.binding ? '#45e0c0' : '#ffb547')
         : (msg.binding ? '#ff5f56' : '#ffb547');
-      const idx = variants.findIndex((v) => v.id === msg.variant.id);
+      const idx = objects.findIndex((o) => o.variantId === msg.variant.id);
       if (idx >= 0 && objects[idx]) {
         flashes.set(objects[idx].id, { colour, until: Date.now() + 2000 });
       }
-      const verb = msg.vote === 'approve' ? 'Approved' : 'Rejected';
-      banner.innerHTML = msg.binding
-        ? `<span class="accent">${verb} ${msg.variant.label}</span> — score ${msg.effort === null ? "n/a" : Math.round(msg.effort)}, ${msg.decisive ? 'merged' : 'staged for review'}.`
-        : `<span class="warn">${verb} ${msg.variant.label}</span> — score ${msg.effort === null ? "n/a" : Math.round(msg.effort)}. Held for review, not merged.`;
+      const vote = msg.vote === 'approve' ? 'Voted to approve' : 'Voted to reject';
+      const score = msg.effort == null ? 'unmeasured' : Math.round(msg.effort);
+      const result = msg.decisive ? 'merged' :
+        msg.status === 'proposed' ? 'staged for review' : 'held for review';
+      banner.textContent = `${vote} ${msg.variant.label} · score ${score} · ${result}.`;
     }
 
     if (msg.type === 'flag') {

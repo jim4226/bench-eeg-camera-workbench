@@ -30,11 +30,11 @@ from . import boxic, pairing
 from .agent import ProjectAgent
 from .eeg.attention import LateralAttention
 from .eeg.metrics import EffortEstimator
-from .desk import DeskBridge, bind_objects_to_variants, handled_variant
+from .desk import DeskBindings, DeskBridge, touched_variant
 from .eeg.sources import SimulatedSource, build_source
 from .gesture import GestureBridge
 from .phone import PhoneCamera
-from .store import HIGH_EFFORT_THRESHOLD, LOW_EFFORT_THRESHOLD, ProjectStore
+from .store import ProjectStore, contribution_status
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 TICK_HZ = 8.0
@@ -50,6 +50,13 @@ source = build_source(os.environ.get("EEG_SOURCE", "sim"), estimator, attention)
 _clients: set[WebSocket] = set()
 _state: dict = {"effort": None, "attention": None, "lastFlag": None}
 _last_desk_ts: float = 0.0
+_bindings = DeskBindings()
+
+
+def _refresh_zones() -> None:
+    """Keep measured positions when archiving a variant."""
+    live = store.zones()
+    attention.set_zones({vid: pos for vid, pos in attention.zones.items() if vid in live})
 
 
 async def _broadcast(payload: dict) -> None:
@@ -134,34 +141,36 @@ async def _on_vote(vote: str, payload: dict) -> None:
     target_id = att.get("zone") if att.get("confidence", 0) > 0.35 else None
     variant = store.variant(target_id) if target_id else None
 
-    if variant is None:
+    if variant is None or variant.status == "archived" or target_id not in attention.zones:
         await _broadcast({
             "type": "vote_unresolved", "vote": vote,
             "reason": "no design zone was selected",
         })
         return
 
-    binding = effort is not None and effort >= LOW_EFFORT_THRESHOLD
-    decisive = effort is not None and effort >= HIGH_EFFORT_THRESHOLD
+    status = contribution_status(effort)
+    decisive = status == "merged"
 
     # Only a considered vote moves the design through its lifecycle. Approve ->
     # promoted, reject -> back to design. A diffuse vote is recorded but inert.
     promoted = reverted = None
     if decisive and vote == "approve":
         promoted = store.promote_variant(variant.id)
-        attention.set_zones(store.zones())
+        _refresh_zones()
     elif decisive and vote == "reject":
         reverted = store.revert_variant(variant.id)
-        attention.set_zones(store.zones())
+        _refresh_zones()
 
-    verb = "Approved" if vote == "approve" else "Rejected"
+    verb = "Voted to approve" if vote == "approve" else "Voted to reject"
     body = (
         f"{verb} {variant.label} by gesture in the selected zone"
         f" ({payload.get('confidence', 0):.0%} gesture confidence)."
     )
     if reverted:
         body += " Sent back to design — back to the drawing board."
-    if not binding:
+    if status == "proposed":
+        body += " Staged for review. No design change applied."
+    elif status == "challenged":
         body += (
             " No effort reading yet — held for review rather than merged."
             if effort is None else
@@ -171,12 +180,12 @@ async def _on_vote(vote: str, payload: dict) -> None:
     store.add_contribution(
         author="you", body=body, kind="decision", effort=effort,
         flagged=False, variant_id=variant.id,
-        status="merged" if binding else "challenged",
+        status=status,
     )
 
     await _broadcast({
         "type": "vote", "vote": vote, "variant": variant.to_dict(),
-        "effort": effort, "binding": binding, "decisive": decisive,
+        "effort": effort, "binding": decisive, "decisive": decisive, "status": status,
         "promoted": promoted.to_dict() if promoted else None,
         "reverted": reverted.to_dict() if reverted else None,
         "project": store.to_dict(),
@@ -200,8 +209,15 @@ async def _ingest_desk_frame(payload: dict) -> None:
     """
     objects = payload.get("objects") or []
     hands = payload.get("hands") or []
-    if objects:
-        attention.set_zones(bind_objects_to_variants(objects, store.variants))
+    if payload.get("calibrated") is False:
+        _bindings.by_object.clear()
+        objects = []
+    objects = _bindings.update(objects, store.variants, payload.get("origin", "camera"))
+    if payload.get("calibrated") is not False:
+        attention.set_zones({o["variantId"]: float(o["position"]) for o in objects
+                             if o["variantId"] is not None})
+    else:
+        attention.set_zones(store.zones())
 
     # Handling time accrues to whichever design a hand is actually on. Kept
     # separate from attention: looking at something and picking it up are
@@ -211,7 +227,7 @@ async def _ingest_desk_frame(payload: dict) -> None:
     elapsed = min(0.5, now - _last_desk_ts) if _last_desk_ts else 0.0
     _last_desk_ts = now
 
-    held = handled_variant(objects, hands, store.variants)
+    held = touched_variant(objects, hands)
     if held and elapsed:
         store.add_interaction(held, elapsed)
 
@@ -410,7 +426,7 @@ async def post_agent(req: AgentRequest) -> dict:
     result = await asyncio.to_thread(agent.respond, req.message, effort, flagged)
     store.attach_agent_response(contribution.id, result["text"])
     updated = store.set_status(
-        contribution.id, "challenged" if result["regime"] == "DIFFUSE" else "merged"
+        contribution.id, contribution_status(effort, flagged)
     )
 
     payload = {"contribution": (updated or contribution).to_dict(), "agent": result}
@@ -428,7 +444,7 @@ async def promote(variant_id: str) -> dict:
         kind="decision", effort=(_state.get("effort") or {}).get("effort"),
         flagged=True, variant_id=variant.id, status="merged",
     )
-    attention.set_zones(store.zones())
+    _refresh_zones()
     await _broadcast({"type": "promoted", "variant": variant.to_dict(),
                       "project": store.to_dict()})
     return variant.to_dict()

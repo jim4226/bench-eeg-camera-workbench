@@ -42,6 +42,12 @@ python -m pytest
 python -m uvicorn backend.server:app --host 127.0.0.1 --port 8000
 ```
 
+**Try one decision three ways.** On this branch, open
+[the simulated project record](http://127.0.0.1:8000/project?demo=1) after starting the
+server. Pick 20, 50, then 85 for the same wall thickness change. The log should show
+`challenged`, `proposed` and `merged`. Those buttons only affect this browser's
+simulation. Refresh to start over. The public site above follows a separate deployment.
+
 Open [the control view](http://127.0.0.1:8000/?live=1). Check for the `sim`
 source and allow about 10 seconds for calibration. Outside the text box,
 use ← / → to move the simulated gaze and ↑ / ↓ to change the score. Wait
@@ -61,6 +67,13 @@ in-memory log only. Restarting resets it.
 
 ## What the tests establish
 
+- [24 decision tests](tests/test_decisions.py) exercise both thresholds, missing readings,
+  deliberate flags, crossed objects, occlusions and archived designs. The desk labels
+  the full initial row from left to right. After that it follows each camera's track
+  IDs. If a camera loses all tracks, present both objects in their original order again.
+- [Browser checks](tests/replay.cjs) run the static record at 375 and 1280 pixels with
+  network traffic intercepted. They also check a mocked HTTPS bench with its live
+  socket. Run `node tests/replay.cjs` with Playwright 1.48+ and Chromium installed.
 - [13 smoke tests](tests/test_smoke.py) cover page and API responses, WebSocket
   events, offline decisions and synthetic signals. Two simulated inputs must
   score ≥65 and <35 respectively. The agent test injects scores directly.
@@ -92,7 +105,7 @@ in-memory log only. Restarting resets it.
    movement can affect the score. “Focused” and “diffuse” label score ranges.
 4. [The server](backend/server.py) requires a target with confidence above
    0.35. Below a score of 35 or without a score, it holds a vote for review.
-   From 35 to below 65, it logs a merged vote without changing the design.
+   From 35 to below 65, it stages a proposal without changing the design.
    At 65 or above, approval promotes a design and rejection sends it back
    for revision. These rules provide no physical safety interlock.
 5. [The agent](backend/agent.py) uses the score for change requests. A recent

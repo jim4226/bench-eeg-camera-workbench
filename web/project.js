@@ -74,16 +74,21 @@ function connect() {
   const ws = new WebSocket(`${proto}://${location.host}/ws`);
   ws.onmessage = (event) => {
     const msg = JSON.parse(event.data);
-    if (msg.type === 'project') render(msg.project);
     // Any event that mutates the record ships the whole project with it.
     if (msg.project) render(msg.project);
-    if (msg.type === 'agent_response') refresh();
+    if (msg.type === 'agent_response' && !msg.project) refresh();
   };
   ws.onclose = () => setTimeout(connect, 1200);
 }
 
 async function refresh() {
-  render(await (await fetch('/api/project')).json());
+  try {
+    const res = await fetch('/api/project');
+    if (!res.ok) throw new Error('Cannot read record');
+    render(await res.json());
+  } catch {
+    if (!el('p-desc').textContent) el('p-desc').textContent = 'Waiting for the bench to reconnect.';
+  }
 }
 
 el('ask-send').addEventListener('click', async () => {
@@ -98,11 +103,15 @@ el('ask-send').addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: question, intent: 'ask' }),
     });
+    if (!res.ok) throw new Error("Request failed");
     const data = await res.json();
     const answer = el('answer');
     answer.hidden = false;
     answer.className = 'answer';
     answer.textContent = data.agent.text;
+  } catch {
+    el('answer').hidden = false;
+    el('answer').textContent = 'The bench did not answer. Check the connection and try again.';
   } finally {
     button.disabled = false;
     button.textContent = 'Ask';

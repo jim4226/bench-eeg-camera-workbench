@@ -14,7 +14,7 @@ from .store import (
     HIGH_EFFORT_THRESHOLD,
     LOW_EFFORT_THRESHOLD,
     ProjectStore,
-    classify_effort,
+    contribution_status,
 )
 
 MODEL = os.environ.get("AGENT_MODEL", "claude-sonnet-5")
@@ -37,7 +37,7 @@ underspecified about their request, then ask exactly ONE concrete question that 
 let you act. Be direct and collegial, never scolding, never preachy. Do not mention \
 brainwaves or lecture them about focus -- just ask the question a good engineer would \
 ask. End with a short note that they can double-blink to flag the request through as-is.
-- REVIEW: Act on the request, but state the one assumption you are least sure of.
+- REVIEW: Stage the request for review. Explain the assumption to check before acting.
 - CONSIDERED: Act on the request directly and concisely. State what changed and the \
 consequence for the build.
 
@@ -57,10 +57,10 @@ this is a read. Do not pad or flatter. Engineers are reading this."""
 
 
 def _regime(effort: float | None, flagged: bool) -> str:
-    label = classify_effort(effort, flagged)
-    if label == "flagged" or label == "focused":
+    status = contribution_status(effort, flagged)
+    if status == "merged":
         return "CONSIDERED"
-    if label == "diffuse":
+    if status == "challenged":
         return "DIFFUSE"
     return "REVIEW"
 
@@ -150,7 +150,7 @@ class ProjectAgent:
         return {
             "regime": regime,
             "text": text,
-            "acted": regime != "DIFFUSE",
+            "acted": regime == "CONSIDERED",
             "effort": effort,
             "flagged": flagged,
         }
