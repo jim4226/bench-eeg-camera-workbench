@@ -24,6 +24,24 @@ Git credits Claude as the author of the [EEG pipeline](https://github.com/jim422
 [phone camera](https://github.com/jim4226/bench-eeg-camera-workbench/commit/a6c2e24b2cd3f97e1327196f10131a7bb3f4dc1a)
 and [mock votes](https://github.com/jim4226/bench-eeg-camera-workbench/commit/00f32d5ef7306a64e230be00b48ac0755f18aed2). This hackathon project is separate from [Jaron’s research](https://jaronm.com/research).
 
+## Try the offline record
+
+With Git and Node.js 20+ you can make a single HTML file. It uses the project's
+real display code with simulated scores and responses. No npm install, Python
+server, camera, headset or network connection is needed after cloning.
+
+```bash
+git clone -b fix/review-integrity-and-replay https://github.com/jim4226/bench-eeg-camera-workbench.git
+cd bench-eeg-camera-workbench
+node scripts/export-demo.cjs
+```
+
+Open `bench-demo.html` in a browser. Submit the same wall change with **20**,
+**50** and **85**. The statuses should be **challenged**, **proposed** and **merged**.
+Ask about the decisions and check that asking did not add another vote. Refresh
+to start over. No CAD file or shared project changes. The exporter refuses to
+overwrite an existing file. To choose a different name, pass it as an argument.
+
 ## Reproduce the simulation
 
 Use Python 3.12, Git and about 1.3 GB for the environment. The commands below
@@ -31,7 +49,7 @@ use a POSIX shell. They run offline after installation, without a headset,
 camera, dataset or API key.
 
 ```bash
-git clone https://github.com/jim4226/bench-eeg-camera-workbench.git
+git clone -b fix/review-integrity-and-replay https://github.com/jim4226/bench-eeg-camera-workbench.git
 cd bench-eeg-camera-workbench
 python3.12 -m venv .venv
 source .venv/bin/activate

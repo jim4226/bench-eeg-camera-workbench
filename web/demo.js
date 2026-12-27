@@ -22,10 +22,11 @@
 
 (() => {
   const params = new URLSearchParams(location.search);
-  if (params.get('live') === '1') return;
+  const offline = document.documentElement.hasAttribute('data-offline-replay');
+  if (!offline && params.get('live') === '1') return;
 
   // Netlify serves only files. Avoid probing an API that cannot exist there.
-  const FORCE = params.get('demo') === '1' || location.hostname.endsWith('.netlify.app');
+  const FORCE = offline || params.get('demo') === '1' || location.hostname.endsWith('.netlify.app');
   // Set once anything proves there is no bench on this host, so the probe
   // happens once per page rather than once per request.
   let noBench = FORCE;
@@ -475,6 +476,7 @@
       + 'padding:7px 13px;color:#8b95a8;backdrop-filter:blur(6px)';
     badge.querySelector('b').style.cssText = 'color:#45e0c0;letter-spacing:.1em';
     badge.querySelector('a').style.cssText = 'color:#8b95a8';
+    if (offline) badge.querySelector('a').href = '#demo-experiment';
     document.body.appendChild(badge);
   }
 

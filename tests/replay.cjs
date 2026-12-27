@@ -3,7 +3,49 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
+const { pathToFileURL } = require('node:url');
+const { buildDemo } = require('../scripts/export-demo.cjs');
 const root = path.resolve(__dirname, '..', 'web');
+
+async function checkPortable(browser) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-replay-'));
+  const file = path.join(dir, 'Portable record.html');
+  try {
+    fs.writeFileSync(file, buildDemo(), { flag: 'wx' });
+    for (const width of [375, 1280]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 850 }, offline: true });
+      try {
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+        page.on('request', req => { if (!req.url().startsWith('file:')) errors.push(req.url()); });
+        page.on('websocket', ws => errors.push(ws.url()));
+        await page.goto(pathToFileURL(file).href + (width === 375 ? '?live=1' : ''));
+        await page.locator('#demo-badge').waitFor({ timeout: 5000 });
+        const entries = page.locator('#commits .commit');
+        const initial = await entries.count();
+        for (const [score, expected] of [[20, 'challenged'], [50, 'proposed'], [85, 'merged']]) {
+          await page.locator('[data-score="' + score + '"]').click();
+          assert.equal(await entries.first().locator('.tag').textContent(), expected);
+        }
+        await page.locator('#ask-input').fill('Which changes are in the log?');
+        await page.locator('#ask-send').click();
+        await page.locator('#answer').waitFor({ timeout: 3000 });
+        assert.equal(await entries.count(), initial + 3);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        assert.deepEqual(errors, []);
+        console.log('Portable record with networking off passed at ' + width + 'px');
+      } finally {
+        await ctx.close();
+      }
+    }
+  } finally {
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    fs.rmdirSync(dir);
+  }
+}
 
 async function run() {
   const browser = await chromium.launch(process.env.CHROME_PATH ?
@@ -61,6 +103,7 @@ async function run() {
       console.log('Static project record passed at ' + width + 'px');
       await ctx.close();
     }
+    await checkPortable(browser);
     // On a live HTTPS bench, never show sample controls. Exercise the real
     // page scripts with a controlled project API and WebSocket on loopback.
     const ctx = await browser.newContext();
