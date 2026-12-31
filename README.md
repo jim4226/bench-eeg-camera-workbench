@@ -4,9 +4,9 @@ Which prototype did a thumbs-up refer to? Bench combines desk-camera positions,
 a left/right estimate from a Muse headband and gesture votes in a design log.
 A FastAPI server streams the events over WebSockets. An agent can query the log.
 
-**[Try the browser simulation](https://foundersinchacknight.netlify.app/control?demo=1)**
-· [Trace an approval through a camera change](https://jim4226.github.io/jim4226/bench/)
-· [Watch the 55-second hardware recording](https://foundersinchacknight.netlify.app/live-demo.mp4)
+**[Open the Bench project site](https://jim4226.github.io/bench-eeg-camera-workbench/)**
+· [Try the decision log](https://jim4226.github.io/bench-eeg-camera-workbench/record.html)
+· [Watch the captioned hardware recording](https://jim4226.github.io/bench-eeg-camera-workbench/#hardware)
 · [Run the tests](#reproduce-the-simulation)
 · [Inspect the scoring code](backend/eeg/metrics.py)
 
@@ -24,6 +24,19 @@ and [describes building the remaining components with AI assistance](https://git
 Git credits Claude as the author of the [EEG pipeline](https://github.com/jim4226/bench-eeg-camera-workbench/commit/b47f2df1d7e776618686a4cec49e44e928d18512),
 [phone camera](https://github.com/jim4226/bench-eeg-camera-workbench/commit/a6c2e24b2cd3f97e1327196f10131a7bb3f4dc1a)
 and [mock votes](https://github.com/jim4226/bench-eeg-camera-workbench/commit/00f32d5ef7306a64e230be00b48ac0755f18aed2). This hackathon project is separate from [Jaron’s research](https://jaronm.com/research).
+
+## Run the project site
+
+The [GitHub Pages site](https://jim4226.github.io/bench-eeg-camera-workbench/) serves the static files in [docs](docs/). It runs without a headset, camera or application server. In **Timing test**, let the shells cross and vote before the new attention sample arrives. The original vote stays unresolved in the guarded version. Get a fresh reading and vote again to approve the new target.
+
+Open `docs/index.html` directly or serve that folder locally. The recording is the original hardware session with navigation and English captions. [The decision log](docs/record.html) uses the public offline demo's score rule and scripted replies. All changes in this browser demo disappear on refresh.
+
+```sh
+node scripts/build-record.cjs --check
+python -m http.server 8080 --bind 127.0.0.1 --directory docs
+```
+
+To refresh the log after changing the simulator, run `node scripts/build-record.cjs`. With Playwright and Chromium available, `node tests/pages.cjs` checks the approval and timing paths, caption seeking, three log outcomes and navigation at five widths. Pass `--axe` with axe-core installed for automated accessibility checks. To check the deployed site, set `BENCH_SITE` to its full URL with a trailing slash.
 
 ## Try the offline record
 
