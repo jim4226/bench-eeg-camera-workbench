@@ -155,6 +155,7 @@ async function comparePython(p) {
      p.setDefaultTimeout(9000);
      p.on('pageerror',e=>errors.push(e.message));
      p.on('request',r=>{if(!/^(file|blob|data):/.test(r.url()))errors.push(r.url())});
+     p.on('requestfailed',r=>{if(r.url().endsWith('.woff2'))errors.push('Offline font request failed '+r.url())});
      await p.goto(pathToFileURL(path.join(root,'index.html')).href);
      await p.waitForFunction(()=>document.querySelector('video').textTracks[0]?.cues?.length>10);
      assert.ok(await p.evaluate(async()=>{
@@ -164,6 +165,10 @@ async function comparePython(p) {
      }),'Offline fonts did not load');
      await checkReading(p,true);
      if(process.argv.includes('--compare-python'))await comparePython(p);
+     const home=p.getByRole('link',{name:'Bench home',exact:true});
+     assert.equal(await home.evaluate(a=>a.href),pathToFileURL(path.join(root,'index.html')).href);
+     await home.tap();
+     await p.waitForSelector('#desk');
      await p.close();
      console.log('Local file, offline captions, fonts and touch controls passed');
    }
