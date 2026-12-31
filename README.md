@@ -5,6 +5,7 @@ a left/right estimate from a Muse headband and gesture votes in a design log.
 A FastAPI server streams the events over WebSockets. An agent can query the log.
 
 **[Try the browser simulation](https://foundersinchacknight.netlify.app/control?demo=1)**
+· [Trace an approval through a camera change](https://jim4226.github.io/jim4226/bench/)
 · [Watch the 55-second hardware recording](https://foundersinchacknight.netlify.app/live-demo.mp4)
 · [Run the tests](#reproduce-the-simulation)
 · [Inspect the scoring code](backend/eeg/metrics.py)
@@ -31,7 +32,7 @@ real display code with simulated scores and responses. No npm install, Python
 server, camera, headset or network connection is needed after cloning.
 
 ```bash
-git clone -b fix/review-integrity-and-replay https://github.com/jim4226/bench-eeg-camera-workbench.git
+git clone -b fix/guard-stale-approvals https://github.com/jim4226/bench-eeg-camera-workbench.git
 cd bench-eeg-camera-workbench
 node scripts/export-demo.cjs
 ```
@@ -49,7 +50,7 @@ use a POSIX shell. They run offline after installation, without a headset,
 camera, dataset or API key.
 
 ```bash
-git clone -b fix/review-integrity-and-replay https://github.com/jim4226/bench-eeg-camera-workbench.git
+git clone -b fix/guard-stale-approvals https://github.com/jim4226/bench-eeg-camera-workbench.git
 cd bench-eeg-camera-workbench
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -83,9 +84,27 @@ in-memory log only. Restarting resets it.
 
 *The screenshot uses the Python simulator, a synthetic desk and scripted votes.*
 
+## What if a thumb goes up between frames?
+
+The attention estimator runs eight times a second. A desk frame can show that
+two shells crossed before the next attention reading arrives. In that interval,
+both shells are still visible, so a check for a missing ID alone misses the error.
+
+The server checks the last sightline against the new positions. It leaves the
+vote unresolved if the nearest shell changed, two shells tied, or confidence
+fell below the required threshold. Small shifts that preserve a clear target
+keep the vote usable. Changing cameras, losing calibration or losing the desk
+feed for 2.5 seconds also clears the current target. A new, confident reading
+must arrive before the next vote can affect the record. A session without
+camera frames can still use the simulator's original desk positions.
+
+Run `python -m pytest tests/test_decisions.py -q` to repeat the scripted
+crossings, pauses and recovery checks. These exercise routing with supplied
+sensor readings. They do not measure gaze accuracy in people.
+
 ## What the tests establish
 
-- [24 decision tests](tests/test_decisions.py) exercise both thresholds, missing readings,
+- [34 decision tests](tests/test_decisions.py) exercise both thresholds, missing readings,
   deliberate flags, crossed objects, occlusions and archived designs. The desk labels
   the full initial row from left to right. After that it follows each camera's track
   IDs. If a camera loses all tracks, present both objects in their original order again.

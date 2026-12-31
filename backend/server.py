@@ -33,11 +33,12 @@ from .eeg.metrics import EffortEstimator
 from .desk import DeskBindings, DeskBridge, touched_variant
 from .eeg.sources import SimulatedSource, build_source
 from .gesture import GestureBridge
-from .phone import PhoneCamera
+from .phone import STALE_AFTER_S, PhoneCamera
 from .store import ProjectStore, contribution_status
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 TICK_HZ = 8.0
+MIN_TARGET_CONFIDENCE = 0.35
 
 app = FastAPI(title="Bench")
 
@@ -51,6 +52,15 @@ _clients: set[WebSocket] = set()
 _state: dict = {"effort": None, "attention": None, "lastFlag": None}
 _last_desk_ts: float = 0.0
 _bindings = DeskBindings()
+
+
+def _expire_desk(now: float) -> None:
+    """Forget stale targets after a camera stops. Simulator-only sessions have no frames."""
+    global _last_desk_ts
+    if _last_desk_ts and now - _last_desk_ts >= STALE_AFTER_S:
+        _last_desk_ts = 0.0
+        attention.set_zones({})
+        _state["attention"] = None
 
 
 def _refresh_zones() -> None:
@@ -85,11 +95,12 @@ async def _tick_loop() -> None:
         if reading is not None:
             _state["effort"] = reading.to_dict()
 
+        _expire_desk(time.monotonic())
         att = attention.compute(estimator.buffers)
         _state["attention"] = att.to_dict()
 
         # Dwell accrues against whichever variant is being looked at.
-        if att.zone and att.confidence > 0.35:
+        if att.zone and att.confidence > MIN_TARGET_CONFIDENCE:
             store.add_attention(att.zone, elapsed)
             if att.zone != last_zone:
                 last_zone = att.zone
@@ -136,9 +147,10 @@ async def _on_vote(vote: str, payload: dict) -> None:
     the drawing board. The same vote cast while diffuse is recorded and held for
     review either way, because nodding (or shaking) along is not deciding.
     """
+    _expire_desk(time.monotonic())
     att = _state.get("attention") or {}
     effort = (_state.get("effort") or {}).get("effort")
-    target_id = att.get("zone") if att.get("confidence", 0) > 0.35 else None
+    target_id = att.get("zone") if att.get("confidence", 0) > MIN_TARGET_CONFIDENCE else None
     variant = store.variant(target_id) if target_id else None
 
     if variant is None or variant.status == "archived" or target_id not in attention.zones:
@@ -207,24 +219,35 @@ async def _ingest_desk_frame(payload: dict) -> None:
     phone via `PhoneCamera` -- because they produce the identical frame shape.
     Nothing below this function knows which one is on the desk today.
     """
+    global _last_desk_ts
+    now = time.monotonic()
+    _expire_desk(now)
+    origin = payload.get("origin", "camera")
+    changed_camera = origin != _bindings.origin
     objects = payload.get("objects") or []
     hands = payload.get("hands") or []
-    if payload.get("calibrated") is False:
+    if payload.get("calibrated") is not True:
         _bindings.by_object.clear()
         objects = []
-    objects = _bindings.update(objects, store.variants, payload.get("origin", "camera"))
-    if payload.get("calibrated") is not False:
-        attention.set_zones({o["variantId"]: float(o["position"]) for o in objects
-                             if o["variantId"] is not None})
-    else:
-        attention.set_zones(store.zones())
+    objects = _bindings.update(objects, store.variants, origin)
+    zones = {o["variantId"]: float(o["position"]) for o in objects
+             if o["variantId"] is not None}
+    # The camera can move a shell between two 8 Hz attention ticks. Never
+    # reinterpret a cached sample as a vote on a different object.
+    changed_targets = zones.keys() != attention.zones.keys()
+    cached = _state.get("attention") or {}
+    if changed_camera:
+        attention.set_zones({})
+    attention.set_zones(zones)
+    if (changed_camera or changed_targets
+            or (cached.get("confidence", 0) > MIN_TARGET_CONFIDENCE
+                and not attention.supports_reading(cached, MIN_TARGET_CONFIDENCE))):
+        _state["attention"] = None
 
     # Handling time accrues to whichever design a hand is actually on. Kept
     # separate from attention: looking at something and picking it up are
     # different kinds of interest, and collapsing them would overstate both.
-    global _last_desk_ts
-    now = time.time()
-    elapsed = min(0.5, now - _last_desk_ts) if _last_desk_ts else 0.0
+    elapsed = min(0.5, now - _last_desk_ts) if _last_desk_ts and not changed_camera else 0.0
     _last_desk_ts = now
 
     held = touched_variant(objects, hands)

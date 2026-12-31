@@ -120,7 +120,11 @@ def test_crossing_occlusion_and_archive_use_the_same_id(bench):
     asyncio.run(server._on_vote("approve", {"confidence": 1}))
     assert events[-1]["type"] == "vote_unresolved"
     frame(crossed)
-    asyncio.run(server._on_vote("approve", {"confidence": 1}))
+    _vote()
+    assert events[-1]["type"] == "vote_unresolved"
+    assert not store.contributions
+    _focus(right, -.7)
+    _vote()
     assert server.attention.zones == {right.id: -.7}
     assert [o["variantId"] for o in frame(crossed)["objects"]] == [right.id, None]
     assert frame([crossed[0]])["handledVariant"] == right.id
@@ -140,3 +144,108 @@ def test_camera_change_and_ambiguous_frames(bench):
     assert binding.update([{**A, "id": "new"}, B], store.variants)[0]["variantId"] == left.id
     assert binding.update([B], store.variants, "phone")[0]["variantId"] is None
     assert binding.update([A, B], store.variants, "phone")[1]["variantId"] == right.id
+
+
+def _frame(objects, *, origin="camera", calibrated=True):
+    asyncio.run(server._ingest_desk_frame({"objects": objects, "calibrated": calibrated,
+                                          "origin": origin}))
+
+
+def _focus(variant, position):
+    server._state["attention"] = {"zone": variant.id, "confidence": .9, "position": position,
+                                  "dwell": 1.5}
+    server._state["effort"] = {"effort": 80}
+
+
+def _vote(kind="approve"):
+    asyncio.run(server._on_vote(kind, {"confidence": .95}))
+
+
+@pytest.mark.parametrize("kind", ["approve", "reject"])
+def test_crossing_before_next_attention_tick_requires_new_target(bench, kind):
+    store, events = bench
+    left, right = store.variants
+    _frame([A, B])
+    _focus(right, .8)
+    _frame([{**B, "position": -.7}, {**A, "position": .7}])
+    # The last gaze sample was on the right, but the design there changed between ticks.
+    _vote(kind)
+    assert events[-1]["type"] == "vote_unresolved"
+    assert not store.contributions
+    assert all(v.status == "candidate" for v in store.variants)
+    _focus(left, .7)
+    _vote(kind)
+    assert events[-1]["variant"]["id"] == left.id
+    assert left.status == ("promoted" if kind == "approve" else "redesign")
+
+
+@pytest.mark.parametrize("change", ["loss", "camera", "distance", "tie"])
+def test_incompatible_desk_frame_drops_cached_attention(bench, change):
+    store, events = bench
+    _frame([A, B])
+    _focus(store.variants[1], .8)
+    if change == "loss":
+        _frame([A, B], calibrated=False)
+        assert not server.attention.zones
+    elif change == "camera":
+        _frame([A, B], origin="phone")
+    elif change == "distance":
+        _frame([A, {**B, "position": .1}])
+    else:
+        _frame([{**A, "position": .8}, B])
+    _vote()
+    assert events[-1]["type"] == "vote_unresolved"
+    assert not store.contributions
+
+
+def test_stop_then_resume_needs_new_reading(bench, monkeypatch):
+    from types import SimpleNamespace
+    from backend.phone import STALE_AFTER_S
+
+    clock = [10.]
+    monkeypatch.setattr(server, "time", SimpleNamespace(
+        monotonic=lambda: clock[0], time=lambda: clock[0]))
+    store, events = bench
+    _frame([A, B])
+    _focus(store.variants[1], .8)
+    clock[0] += STALE_AFTER_S
+    _vote()
+    assert events[-1]["type"] == "vote_unresolved"
+    assert not server.attention.zones
+    _frame([A, B])
+    _vote()
+    assert events[-1]["type"] == "vote_unresolved"
+    _focus(store.variants[1], .8)
+    _vote()
+    assert len(store.contributions) == 1
+    assert store.variants[1].status == "promoted"
+
+
+def test_expiry_on_first_frame_after_gap(bench, monkeypatch):
+    from backend.phone import STALE_AFTER_S
+
+    store, events = bench
+    _frame([A, B])
+    _focus(store.variants[1], .8)
+    monkeypatch.setattr(server, "_last_desk_ts", server._last_desk_ts - STALE_AFTER_S - 1)
+    _frame([A, B])
+    _vote()
+    assert events[-1]["type"] == "vote_unresolved"
+    assert not store.contributions
+
+
+def test_jitter_preserves_a_fresh_confident_vote(bench):
+    store, events = bench
+    _frame([A, B])
+    _focus(store.variants[1], .8)
+    _frame([{**B, "position": .81}, A])
+    _vote()
+    assert events[-1]["type"] == "vote"
+    assert store.variants[1].status == "promoted"
+
+
+def test_equal_distance_does_not_pick_by_dictionary_order():
+    for zones in [{"A": -.1, "B": .1}, {"B": .1, "A": -.1}]:
+        reading = LateralAttention(zones).compute()
+        assert reading.zone is None
+        assert reading.confidence == 0

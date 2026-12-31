@@ -215,9 +215,7 @@ class LateralAttention:
         if zone is not None and dwell >= DWELL_SELECT_S:
             self._selected = zone
 
-        confidence = float(np.clip(1.0 - distance / 0.7, 0.0, 1.0)) * float(
-            np.clip(dwell / DWELL_SELECT_S, 0.15, 1.0)
-        )
+        confidence = self._confidence(distance, dwell)
 
         return AttentionReading(
             timestamp=now,
@@ -233,8 +231,25 @@ class LateralAttention:
             saccades=self.saccade_count,
         )
 
+    @staticmethod
+    def _confidence(distance: float, dwell: float) -> float:
+        return float(np.clip(1.0 - distance / 0.7, 0.0, 1.0)) * float(
+            np.clip(dwell / DWELL_SELECT_S, 0.15, 1.0)
+        )
+
+    def supports_reading(self, reading: dict, threshold: float) -> bool:
+        """Can the last gaze sample still identify its target in this camera frame?"""
+        if reading.get("position") is None:
+            return False
+        zone, distance = self._nearest_zone(reading["position"])
+        return (zone is not None and zone == reading.get("zone")
+                and self._confidence(distance, reading.get("dwell", 0)) > threshold)
+
     def _nearest_zone(self, position: float) -> tuple[str | None, float]:
         if not self.zones:
             return None, 1.0
-        best = min(self.zones.items(), key=lambda kv: abs(kv[1] - position))
-        return best[0], abs(best[1] - position)
+        distances = {key: abs(value - position) for key, value in self.zones.items()}
+        best = min(distances.values())
+        # A lateral sensor cannot disambiguate two objects equally far away.
+        matches = [key for key, distance in distances.items() if abs(distance - best) < 1e-9]
+        return (matches[0], best) if len(matches) == 1 else (None, 1.0)
