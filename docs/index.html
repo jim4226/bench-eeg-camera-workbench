@@ -5,14 +5,20 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111918">
   <title>Bench · Which shell did you approve? | Jaron Mohammed</title>
-  <meta name="description" content="Move two prototypes and compare how a camera position and a persistent tracker ID route a simulated thumbs-up.">
+  <meta name="description" content="Swap two prototypes, try a thumbs-up and move a simulated sightline to see how Bench chooses a target for a design review.">
+  <link rel="preload" href="space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="bench.css">
   <link rel="icon" href="bench.svg">
   <link rel="canonical" href="https://jim4226.github.io/bench-eeg-camera-workbench/">
   <meta property="og:title" content="Bench · Which shell did you approve?">
   <meta property="og:description" content="Try a simulated design review, inspect a camera timing error and see the original workbench in action.">
   <meta property="og:image" content="https://jim4226.github.io/bench-eeg-camera-workbench/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Bench’s simulated review desk with white shell A on the left and lime shell B selected on the right.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="scope.css">
   <script src="site.js" defer></script>
   <script src="bench.js" defer></script>
 </head>
@@ -22,10 +28,10 @@
     <header class="rail"><a class="wordmark" href="./" aria-label="Bench home"><svg xmlns="http://www.w3.org/2000/svg" class="mark" viewBox="0 0 34 24" width="31" height="22" aria-hidden="true"><path fill="#d5ff4a" d="M0 0h20v5H5v14h15v5H0zm9 9h20V0h5v24H9z"/></svg>Bench<span>.</span></a><nav aria-label="Bench links"><a class="optional" href="#method">How it works</a><a href="#hardware">Hardware</a><a href="record.html">Log <span aria-hidden="true">↗</span></a><a href="https://github.com/jim4226/bench-eeg-camera-workbench/tree/fix/guard-stale-approvals">GitHub <span aria-hidden="true">↗</span></a></nav></header>
     <section class="lab" aria-labelledby="title">
       <div class="intro">
-        <p class="mono eyebrow"><i></i> Interactive replay</p>
+        <p class="mono eyebrow"><i></i> Design review simulator</p>
         <h1 id="title">Bench<span>.</span></h1>
         <h2>Which shell did<br class="wide"> you approve?</h2>
-        <p class="lede" id="intro">Two prototypes trade places. Does your thumbs-up follow the object or the side of the table?</p>
+        <p class="lede" id="intro">A camera tracks two prototypes. A headband estimates where you look. Swap the shells, then give one a thumbs-up.</p>
       </div>
       <figure id="stage">
         <div class="display">
@@ -36,7 +42,7 @@
           <svg id="desk" viewBox="0 0 800 550" role="group" aria-label="Two illustrated shell prototypes. Choose the one you mean to approve."></svg>
           <div class="instrument mono" aria-hidden="true"><span id="which">Selected · B</span><span id="sample">Simulated input</span></div>
         </div>
-        <figcaption id="caption">Pick a shell in the scene, swap the pair, then vote. Each vote starts a separate trial.</figcaption>
+        <figcaption id="caption">Pick a shell to follow. Each vote starts a new trial.</figcaption>
       </figure>
       <div class="actions">
         <div class="modes" role="group" aria-label="Replay mode">
@@ -57,13 +63,69 @@
     </section>
     <div id="status" class="sr" role="status"></div>
     <section class="comparison" aria-label="Approval comparison">
-      <div class="readout"><div class="mono label"><i></i><b id="mainLabel">Main branch</b><span id="mainMethod">Desk position</span></div><div class="outcome" id="mainResult">Awaiting vote</div></div>
-      <div class="readout"><div class="mono label"><i></i><b id="fixLabel">Fix branch</b><span id="fixMethod">Tracker ID</span></div><div class="outcome" id="fixResult">Awaiting vote</div></div>
-      <div class="note" id="interpretation"><b>The test.</b> Both approaches see the same confident gesture. Only the way they identify the shell changes.</div>
+      <div class="readout"><div class="mono label"><i></i><b id="mainLabel">Desk position</b><span id="mainMethod">Main branch</span></div><div class="outcome" id="mainResult">Right side</div></div>
+      <div class="readout"><div class="mono label"><i></i><b id="fixLabel">Tracker ID</b><span id="fixMethod">Fix branch</span></div><div class="outcome" id="fixResult">Shell B</div></div>
+      <div class="note"><p id="interpretation">Both rules point to B. Swap the shells to see what changes.</p><a class="inspect" href="#method">Test the sightline <span aria-hidden="true">↓</span></a></div>
     </section>
   </div>
 
-  <article id="method">
+  <section id="method" class="reader" aria-labelledby="reader-title">
+    <div class="reader-copy">
+      <p class="mono foil"><i></i> Simulated attention</p>
+      <h2 id="reader-title">How close is close enough<span>?</span></h2>
+      <p>After the swap, B sits on the left and A on the right. Drag the sightline. Bench needs one clear target and confidence above&nbsp;0.35.</p>
+      <div class="examples" role="group" aria-label="Example readings">
+        <button type="button" data-position="0.56" data-hold="1.5">Steady look</button>
+        <button type="button" data-position="0" data-hold="1.5">In between</button>
+        <button type="button" data-position="-0.7" data-hold="0.3">Glance at B</button>
+      </div>
+      <p class="reader-source">Each trial holds the design score at 80. <a href="https://github.com/jim4226/bench-eeg-camera-workbench/blob/fdf8c1f54714f9e65040d0495e2ebbee7ba7a70f/backend/eeg/attention.py#L234-L255">See the calculation ↗</a></p>
+    </div>
+    <figure class="scope">
+      <div class="scope-head mono">
+        <span>Confidence</span>
+        <label for="sightline">Sightline</label>
+        <span id="positionValue">+0.56</span>
+      </div>
+      <div class="plot">
+        <div class="part-labels" aria-hidden="true">
+          <span class="part part-b"><svg viewBox="-162 -120 324 220"><use href="#modelB"/></svg>B &nbsp;−0.70</span>
+          <span class="part part-a"><svg viewBox="-162 -120 324 220"><use href="#modelA"/></svg>A &nbsp;+0.70</span>
+        </div>
+        <div class="graph" aria-hidden="true">
+          <svg class="curve" viewBox="0 0 1000 200" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="traceFill" x2="0" y2="1">
+                <stop stop-color="#d5ff4a" stop-opacity=".29"/>
+                <stop offset="1" stop-color="#d5ff4a" stop-opacity=".02"/>
+              </linearGradient>
+            </defs>
+            <path id="traceShade" fill="url(#traceFill)"/>
+            <path id="traceLine" fill="none" stroke="#d5ff4a" stroke-width="2" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <span class="scale top">1</span>
+          <span class="scale threshold">0.35</span>
+          <span class="scale base">0</span>
+          <i class="probe"></i>
+        </div>
+        <input type="range" id="sightline" min="-1" max="1" step="0.01" value="0.56" aria-describedby="sightlineHelp readingNote">
+        <span class="sr" id="sightlineHelp">Move from −1 on the left to +1 on the right. Shell B is at −0.70. Shell A is at +0.70.</span>
+      </div>
+      <div class="axis" aria-hidden="true"><span>−1 &nbsp; Left</span><span>0</span><span>Right &nbsp; +1</span></div>
+      <div class="hold">
+        <label class="mono" for="holdTime">Hold time</label>
+        <input type="range" id="holdTime" min="0" max="2" step="0.05" value="1.5" aria-describedby="readingNote">
+        <span id="holdValue">1.50 s</span>
+      </div>
+      <div class="measurements" role="status" aria-atomic="true">
+        <div><span class="mono">Nearest</span><b id="nearest">Shell A</b></div>
+        <div><span class="mono">Confidence</span><b id="confidence">0.800</b></div>
+        <div><span class="mono">Vote</span><b id="ruling">Approved A</b></div>
+      </div>
+      <figcaption id="readingNote">A longer look helps for up to 1.2 seconds. After that, only distance matters.</figcaption>
+    </figure>
+  </section>
+  <article>
     <section>
       <p class="mono num">01 / The crossing</p>
       <h2>When left stops meaning A.</h2>

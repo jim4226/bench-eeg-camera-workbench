@@ -78,7 +78,7 @@
     </g>`;
   }
   const body=(id)=>`<g class="shellPick" id="body${id}" tabindex="0" role="button" aria-label="Select shell ${id}" aria-pressed="${id==='B'}">
-    ${model(id)}
+    <g id="model${id}">${model(id)}</g>
     <g class="reticle" pointer-events="none"><path d="M-151 -95V-125H-121 M121 -125H151V-95 M-151 57V87H-121 M121 87H151V57" stroke="#d5ff4a" stroke-width="2.3" fill="none"/></g>
     <g class="idtag" transform="translate(-87 100)"><rect width="174" height="35" rx="3" fill="#15231e" stroke="#a6b8ae"/><text x="87" y="24" fill="#d7e3dc" font-size="19" text-anchor="middle" font-weight="700" font-family="monospace">${id} / ${id==='A'?'Wrap grip':'Vent fin'}</text></g>
   </g>`;
@@ -92,7 +92,7 @@
 
   const reduce=matchMedia("(prefers-reduced-motion: reduce)");
   let stopped=reduce.matches, changed=false, selected="B", order=0, tween=null, clock=0, last=0, frame=0;
-  let timing=false, stage=0;
+  let timing=false, stage=0, deskVisible=true;
   const originalIntro=$("intro").textContent, originalCaption=$("caption").textContent;
   const deskLabel=$("desk").getAttribute("aria-label");
   const locationOf=id=>((id==="A")!==changed?"left":"right");
@@ -117,47 +117,108 @@
   function verdict(clear=true) {
     for(const id of ["A","B"]) {
       $("body"+id).setAttribute("aria-pressed",String(id===selected));
-      $("body"+id).setAttribute("aria-label",$("body"+id).textContent.replace(/\s+/g," ").trim()+", select shell "+id+" on the "+locationOf(id));
+      $("body"+id).setAttribute("aria-label","Select shell "+id+", "+(id==="A"?"Wrap grip":"Vent fin")+", on the "+locationOf(id));
     }
     $("voteLabel").textContent="Approve "+selected;
     $("which").textContent="Selected · "+selected;
     $("frameName").textContent=changed?" / Swapped":" / Start";
-    $("instruction").textContent="Shell "+selected+(changed?" moved to the ":" starts on the ")+locationOf(selected)+".";
+    const side=locationOf(selected);
+    $("instruction").textContent="Shell "+selected+(changed?" moved to the ":" starts on the ")+side+".";
+    $("normalActions").classList.toggle("ready",changed);
     if(clear){
-      for(const id of ["mainResult","fixResult"]){$(id).textContent="Awaiting vote";$(id).className="outcome"}
-      $("interpretation").innerHTML=changed?"<b>They crossed.</b> Approve the selected shell and compare the two records.":"<b>The test.</b> Both approaches see the same confident gesture. Only the way they identify the shell changes.";
+      $("mainResult").textContent=side==="left"?"Left side":"Right side";
+      $("fixResult").textContent="Shell "+selected;
+      for(const id of ["mainResult","fixResult"])$(id).className="outcome";
+      $("interpretation").textContent=changed?
+        "The shells crossed. Approve "+selected+" to compare the two records.":
+        "Both rules point to "+selected+". Swap the shells to see what changes.";
       $("status").textContent=$("instruction").textContent;
     }
   }
   function vote(){
     if(timing||tween)return;
+    $("normalActions").classList.remove("ready");
     const byPosition=locationOf(selected)==='left'?"A":"B";
     const byID=selected;
     for(const [label,id] of [["mainResult",byPosition],["fixResult",byID]]){
       $(label).textContent="Approved "+id;
       $(label).className="outcome "+(id===selected?"good":"bad");
     }
+    $("instruction").textContent=changed?"Position picked "+byPosition+". The tracker picked "+byID+".":"Both rules approved "+selected+".";
     $("interpretation").innerHTML=changed?
-      "<b>Wrong shell on main.</b> The "+locationOf(selected)+" slot used to hold "+byPosition+". The fix follows "+selected+"’s camera ID to its new position.":
+      "<b>Position picked the wrong shell.</b> The "+locationOf(selected)+" slot used to hold "+byPosition+". The tracker followed "+selected+" to its new spot.":
       "<b>The records agree.</b> Shell "+selected+" is still on its original side. Swap the shells and approve it again.";
-    $("status").textContent="Main approved "+byPosition+". Fix approved "+byID+". "+$("interpretation").textContent;
+    $("status").textContent=$("instruction").textContent+" "+$("interpretation").textContent;
   }
   // Fixed inputs from test_crossing_before_next_attention_tick_requires_new_target.
   // Both camera IDs stay in view. The cached estimate still names B, but its
   // nearest target switches to A. The guard discards it on that frame.
-  const after={A:.7,B:-.7};
+  const after={A:.7,B:-.7}, minConfidence=.35, dwellCap=1.2;
   const old={zone:"B",position:.8,confidence:.9};
   const fresh={zone:"A",position:.7,confidence:.9};
+  // Same nearest-zone and confidence rules as LateralAttention in backend/eeg/attention.py.
+  // The plotted reading supplies a position and dwell, bypassing raw EEG processing.
+  function measure(position,dwell) {
+    const a=Math.abs(after.A-position), b=Math.abs(after.B-position);
+    if(Math.abs(a-b)<1e-9)return {zone:null,confidence:0};
+    const proximity=Math.max(0,1-Math.min(a,b)/.7);
+    const held=Math.max(.15,Math.min(1,dwell/dwellCap));
+    return {zone:a<b?"A":"B",confidence:proximity*held};
+  }
   function route(reading, guard) {
-    if(reading.confidence<=.35||!(reading.zone in after))return null;
+    if(reading.confidence<=minConfidence||!(reading.zone in after))return null;
     if(guard) {
-      const a=Math.abs(after.A-reading.position), b=Math.abs(after.B-reading.position);
-      // Dwell is 1.5 s in this replay, above the 1.2 s dwell cap.
-      const confidence=Math.max(0,1-Math.min(a,b)/.7);
-      if(Math.abs(a-b)<1e-9 || (a<b?"A":"B")!==reading.zone || confidence<=.35)return null;
+      const current=measure(reading.position,1.5);
+      if(current.zone!==reading.zone || current.confidence<=minConfidence)return null;
     }
     return reading.zone;
   }
+
+  // Explore a fresh reading on the swapped desk without changing the replay above.
+  const sightline=$("sightline"), hold=$("holdTime"), plot=document.querySelector(".plot");
+  const examples=document.querySelectorAll(".examples button");
+  function formatConfidence(confidence) {
+    // Python's round(value, 3) chooses the even thousandth on exact ties.
+    // Of the halfway values (2n+1)/2000, only odd multiples of 1/16
+    // can be represented exactly in binary. Leave near-ties to toFixed.
+    const halfway=confidence*16%2===1, lower=Math.floor(confidence*1000);
+    return (halfway && lower%2===0 ? lower/1000 : confidence).toFixed(3);
+  }
+  function readDesk() {
+    const position=sightline.valueAsNumber, dwell=hold.valueAsNumber;
+    const {zone,confidence}=measure(position,dwell);
+    // AttentionReading.to_dict sends three decimal places to the vote handler.
+    const value=formatConfidence(confidence), approved=Number(value)>minConfidence;
+    const x=p=>50*(p+1);
+    // Between each of these points confidence changes linearly with distance.
+    const path="M"+[-1,after.B,0,after.A,1].map(p=>
+      [10*x(p),200*(1-measure(p,dwell).confidence)].join(" ")).join("L");
+    $("traceLine").setAttribute("d",path);
+    $("traceShade").setAttribute("d",path+"V200H0Z");
+    plot.style.setProperty("--position",x(position)+"%");
+    plot.style.setProperty("--confidence",100*confidence+"%");
+    plot.closest(".scope").classList.toggle("unresolved",!approved);
+    $("positionValue").textContent=(position>0?"+":"")+position.toFixed(2);
+    $("holdValue").textContent=dwell.toFixed(2)+" s";
+    hold.setAttribute("aria-valuetext",dwell.toFixed(2)+" seconds");
+    $("nearest").textContent=zone?"Shell "+zone:"Tie";
+    $("confidence").textContent=value;
+    $("ruling").textContent=approved?"Approved "+zone:"Unresolved";
+    $("readingNote").textContent=!zone?"Both shells are equally close. Move the sightline either way to break the tie.":
+      approved?"A longer look helps for up to 1.2 seconds. After that, only distance matters.":
+      measure(position,dwellCap).confidence<=minConfidence?"Move closer to a shell. Holding here longer won’t bring confidence above 0.35.":
+      "The look was too brief. Increase the hold time to raise confidence.";
+    examples.forEach(button=>button.setAttribute("aria-pressed", String(
+      position===Number(button.dataset.position) && dwell===Number(button.dataset.hold))));
+  }
+  for(const control of [sightline,hold])control.addEventListener("input",readDesk);
+  examples.forEach(button=>button.addEventListener("click",()=>{
+    sightline.value=button.dataset.position;
+    hold.value=button.dataset.hold;
+    readDesk();
+  }));
+  readDesk();
+
   function renderTiming(){
     const moving=!!tween, sampled=stage>=2;
     $("frameName").textContent=moving?" / Crossing":" / Swapped";
@@ -203,10 +264,10 @@
     $("caption").textContent=test?
       "Slow-motion replay. Attention updates eight times a second. The fresh reading assumes a steady 1.5-second look to the right.":originalCaption;
     $("reset").textContent=test?"Restart":"Reset";
-    $("mainLabel").textContent=test?"ID only":"Main branch";
-    $("mainMethod").textContent=test?"Cached target":"Desk position";
-    $("fixLabel").textContent=test?"With guard":"Fix branch";
-    $("fixMethod").textContent=test?"Recheck side":"Tracker ID";
+    $("mainLabel").textContent=test?"ID only":"Desk position";
+    $("mainMethod").textContent=test?"Cached target":"Main branch";
+    $("fixLabel").textContent=test?"With guard":"Tracker ID";
+    $("fixMethod").textContent=test?"Recheck side":"Fix branch";
     $("sample").textContent="Simulated input";
     $("desk").setAttribute("aria-label",test?"Shell B starts on the right. Shell A moves into its place. The sightline stays on the right.":deskLabel);
     for(const id of ["A","B"]){
@@ -225,7 +286,7 @@
     if(timing)renderTiming();else verdict();
   }
   function schedule(){
-    if(!frame&&!stopped&&!document.hidden&&(!timing||tween))frame=requestAnimationFrame(step);
+    if(!frame&&!stopped&&!document.hidden&&((deskVisible&&!timing)||tween))frame=requestAnimationFrame(step);
   }
   function step(now){
     frame=0;
@@ -258,6 +319,7 @@
     $("frameName").textContent=" / Crossing";$("instruction").textContent="Switching positions…";
     tween={age:0};
     if(timing)renderTiming();
+    schedule();
   }
   for(const id of ["A","B"]){
     const pick=()=>{if(timing||tween)return;selected=id;verdict()};
@@ -277,5 +339,12 @@
   $("pause").addEventListener("click",()=>pause(!stopped));
   document.addEventListener("visibilitychange",()=>pause(stopped));
   reduce.addEventListener("change",()=>pause(reduce.matches));
+  // Keep an in-progress swap running, but skip the scan while reading below the desk.
+  if("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry])=>{
+      deskVisible=entry.isIntersecting;
+      if(deskVisible)schedule();
+    }).observe($("desk"));
+  }
   position(order);verdict();pause(stopped);
 })();
